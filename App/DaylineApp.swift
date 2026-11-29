@@ -30,6 +30,7 @@ struct ContentView: View {
     var body: some View {
         TabView {
             TodayView().tabItem { Label("Today", systemImage: "mic.fill") }
+            JournalFeedView().tabItem { Label("Journal", systemImage: "book.pages") }
             TimelineView().tabItem { Label("Year", systemImage: "calendar") }
             TrendsView().tabItem { Label("Trends", systemImage: "chart.line.uptrend.xyaxis") }
             DataView().tabItem { Label("Data", systemImage: "externaldrive") }

@@ -18,6 +18,9 @@ struct DataView: View {
     @State private var showImporter = false
     @State private var showClearLogConfirm = false
     @State private var transcriptionStatus = "Checking…"
+    @State private var sampleMessage: String?
+    @State private var isSeeding = false
+    @State private var sampleSeeded = SampleJournal.isSeeded
     @ObservedObject private var diagnostics = DiagnosticsLog.shared
 
     var body: some View {
@@ -85,6 +88,38 @@ struct DataView: View {
                             .buttonStyle(.bordered).tint(Theme.ink)
                         if let importMessage {
                             Text(importMessage).font(.caption).foregroundStyle(.secondary)
+                        }
+                    }
+
+                    DataSection("Sample journal") {
+                        Text("Load a week of sample entries with photos, so you can see the scrapbook, Journal feed, Year, and Trends with real content. The sample entries are tracked separately — clearing them never touches your real entries.")
+                            .font(.caption).foregroundStyle(.secondary)
+                        Button(sampleSeeded ? "Sample journal loaded" : "Load sample journal") {
+                            isSeeding = true
+                            sampleMessage = nil
+                            Task {
+                                do {
+                                    let count = try await SampleJournal.seed(into: modelContext)
+                                    sampleMessage = "Loaded \(count) sample entries."
+                                    sampleSeeded = true
+                                } catch {
+                                    sampleMessage = "Could not load the sample journal: \(error.localizedDescription)"
+                                }
+                                isSeeding = false
+                            }
+                        }
+                        .buttonStyle(.bordered).tint(Theme.ink)
+                        .disabled(isSeeding || sampleSeeded)
+                        if sampleSeeded {
+                            Button("Clear sample journal", role: .destructive) {
+                                let removed = SampleJournal.clearSeeded(into: modelContext)
+                                sampleMessage = "Cleared \(removed) sample entr\(removed == 1 ? "y" : "ies")."
+                                sampleSeeded = false
+                            }
+                            .buttonStyle(.bordered)
+                        }
+                        if let sampleMessage {
+                            Text(sampleMessage).font(.caption).foregroundStyle(.secondary)
                         }
                     }
 

@@ -79,6 +79,25 @@ palette in 2026.
   area in the shot is the sunset test image's own dark bottom edge,
   not a background behind the text. No legibility defect there.
 
+## Journal feed + sample journal (2026-11-29)
+
+- A **Journal** tab (book.pages) shows every day in one continuous
+  scroll, newest first, each as its full scrapbook. Year is the index
+  (tap a day to open it); Journal is the feed (keep scrolling). Rows
+  load only their own photos, and the LazyVStack keeps off-screen days
+  from loading theirs.
+- A **sample journal** lives in the Data tab: "Load sample journal"
+  creates seven days of entries with four bundled photos (saved to the
+  photo library on seed, so they flow through the real photo code).
+  Three days are text-only. The seeded entries are tracked by id, so
+  "Clear sample journal" removes exactly those and never touches real
+  entries. The seed sets the picks directly, so it sidesteps the
+  Appetize ranking crash — design checks can finally show a full
+  scrapbook, Journal feed, Year, and Trends with real content.
+- Summaries by day/week/theme are the next step (Steen, 2026-11-29):
+  a weekly digest and a per-theme summary, building on the Trends
+  tag-insight work. Not built yet.
+
 ## What we refuse
 
 - Streaks, scores, coaching copy, or anything that turns a journal
