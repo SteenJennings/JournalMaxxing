@@ -105,9 +105,9 @@ struct TrendsChartView: View {
 
     // MARK: - Bars
 
-    private let columnWidth: CGFloat = 34
-    private let barWidth: CGFloat = 18
-    private let maxBarHeight: CGFloat = 96
+    private let columnWidth: CGFloat = 40
+    private let barWidth: CGFloat = 22
+    private let maxBarHeight: CGFloat = 120
 
     /// Bar height, scaled to the busiest month. A one-day month still
     /// gets a 4pt bar so it reads as a bar, not a missing month.

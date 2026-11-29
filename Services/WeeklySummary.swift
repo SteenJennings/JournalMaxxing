@@ -326,12 +326,13 @@ final class WeeklySummaryService: ObservableObject {
         "Summarize these days about '\(tag)' in 2 plain sentences:\n" + dayLines(for: window).joined(separator: "\n")
     }
 
-    /// Structured digest, not fake prose: day count, top tags, moods,
-    /// one line per day. This is what the weekly card shows when the
-    /// model is unavailable — honest and still useful.
+    /// Structured digest, not fake prose: day count, top tags, moods.
+    /// This is what the weekly card shows when the model is unavailable
+    /// — honest and still useful. Deliberately just the facts paragraph:
+    /// the per-day dump made the card a wall of text that buried the
+    /// chart below it. The days themselves are one tab away, in Journal.
     static func fallbackWeeklyText(_ window: [DayEntry]) -> String {
         let facts = weeklyFacts(window)
-        var lines: [String] = []
         let span = "\(facts.startDate.formatted(date: .abbreviated, time: .omitted)) – \(facts.endDate.formatted(date: .abbreviated, time: .omitted))"
         var head = "\(facts.daysLogged) day\(facts.daysLogged == 1 ? "" : "s") logged, \(span)."
         if !facts.topTags.isEmpty {
@@ -340,13 +341,7 @@ final class WeeklySummaryService: ObservableObject {
         if !facts.moods.isEmpty {
             head += " Moods: " + facts.moods.joined(separator: ", ") + "."
         }
-        lines.append(head)
-        for e in window.sorted(by: { $0.date > $1.date }) {
-            let text = (e.polishedText.isEmpty ? e.rawTranscript : e.polishedText)
-            let first = String(text.prefix(120)).replacingOccurrences(of: "\n", with: " ")
-            lines.append("\(e.date.formatted(date: .abbreviated, time: .omitted)) — \(first)")
-        }
-        return lines.joined(separator: "\n")
+        return head
     }
 }
 

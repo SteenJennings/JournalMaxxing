@@ -142,10 +142,15 @@ struct TrendsView: View {
                             .font(.caption).monospacedDigit().foregroundStyle(.secondary)
                         Hairline().padding(.top, 4)
                     }
-                    // Weekly digest first: one short summary of the
-                    // past 7 days (facts always, FM prose when
-                    // available). Loads on appear; cached by content
-                    // hash, so most opens do no model work.
+                    // The visual summary first: the month bars and top
+                    // tags are the at-a-glance read. The weekly digest
+                    // sits below it as the short paragraph, not a wall
+                    // of text that buries the chart.
+                    TrendsChartView(entries: Array(entries))
+                    // Weekly digest: one short summary of the past 7
+                    // days (facts always, FM prose when available).
+                    // Loads on appear; cached by content hash, so most
+                    // opens do no model work.
                     if isLoadingWeekly {
                         HStack(spacing: 8) {
                             ProgressView()
@@ -160,7 +165,6 @@ struct TrendsView: View {
                         }
                         .journalCard()
                     }
-                    TrendsChartView(entries: Array(entries))
                     if tags.isEmpty {
                         Text("No tags yet — tags appear here once entries are polished.")
                             .font(.caption).foregroundStyle(.secondary)
@@ -220,6 +224,9 @@ struct TrendsView: View {
                     }
                 }
                 .padding()
+                // Clear the floating tab bar: the last section must
+                // not sit underneath it.
+                .padding(.bottom, 80)
             }
             .background(Theme.paper)
             .navigationTitle("Trends")

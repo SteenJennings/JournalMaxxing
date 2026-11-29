@@ -36,6 +36,9 @@ struct JournalFeedView: View {
                     }
                 }
                 .padding()
+                // Clear the floating tab bar: the last day must not
+                // sit underneath it.
+                .padding(.bottom, 80)
             }
             .background(Theme.paper)
             .navigationTitle("Journal")
