@@ -96,7 +96,40 @@ palette in 2026.
   scrapbook, Journal feed, Year, and Trends with real content.
 - Summaries by day/week/theme are the next step (Steen, 2026-11-29):
   a weekly digest and a per-theme summary, building on the Trends
-  tag-insight work. Not built yet.
+  tag-insight work. Built 2026-11-29 (see below).
+
+## Memory Lane + visual Trends + summaries (2026-11-29)
+
+Steen liked the Memory Lane + Trends concept mock and asked to iterate
+on it now. Three pieces, all ink on paper, all in the same voice:
+
+- **Memory Lane** (`Views/MemoryLaneView.swift`): one past day,
+  resurfaced as a card at the top of the Journal feed. The pick is
+  deterministic — same calendar day in a prior year first ("A year
+  ago today"), then a day sharing a tag with today, then a favorite.
+  No randomness, no invented prose: the reason is a rule label and
+  the line shown is the entry's own first sentence. Medical/negative
+  entries are never heroed (`isSensitive` filters them before any
+  rule). One memory a day, in-app only, no notifications.
+- **Visual Trends** (`Views/TrendsChartView.swift`): entries per
+  month as thin ink bars standing on a single hairline (the whole
+  axis), with the day count above each bar and the month below.
+  Top tags as plain words with counts ("dog 4 · brunch 3"), capped
+  at six. It sits above the tag list; the list stays the interactive
+  surface (tap a tag for its insight).
+- **Summaries** (`Services/WeeklySummary.swift`): a weekly digest
+  ("This week", top of Trends) and a per-theme summary that upgrades
+  the Trends tag-insight card in place. Both are deterministic facts
+  first (days, tags, moods, favorite) plus 2–3 sentences of Foundation
+  Models prose when available; when the model is unavailable they
+  degrade to a structured digest / the existing trendSummary template,
+  never to fake prose. Prose is cached by a stable content hash (id +
+  updatedAt + polished text + tags), so most Trends opens do no model
+  work. Foundation Models is enough for these two summaries: a week
+  of polished entries is ~250–750 tokens, far inside the ~4k-token
+  context the polish call already designs around. Embeddings /
+  semantic search are not needed here (selection is by date window
+  and tag) — they stay parked as DISCOVERY.md phase 7.
 
 ## What we refuse
 

@@ -125,9 +125,12 @@ struct TimelineThumbnail: View {
 struct TrendsView: View {
     @Query(sort: \DayEntry.date, order: .reverse) var entries: [DayEntry]
     @StateObject var summarizer = Summarizer()
+    @StateObject var weeklySummaryService = WeeklySummaryService()
     @State var summary = ""
     @State var selectedTag: String?
     @State var isLoadingSummary = false
+    @State var weeklyDigest: WeeklyDigest?
+    @State var isLoadingWeekly = false
     var tags: [String] { Summarizer.allTags(in: Array(entries)) }
     var body: some View {
         NavigationStack {
@@ -139,6 +142,25 @@ struct TrendsView: View {
                             .font(.caption).monospacedDigit().foregroundStyle(.secondary)
                         Hairline().padding(.top, 4)
                     }
+                    // Weekly digest first: one short summary of the
+                    // past 7 days (facts always, FM prose when
+                    // available). Loads on appear; cached by content
+                    // hash, so most opens do no model work.
+                    if isLoadingWeekly {
+                        HStack(spacing: 8) {
+                            ProgressView()
+                            Text("Reading your week…").font(.caption).foregroundStyle(.secondary)
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .journalCard()
+                    } else if let digest = weeklyDigest {
+                        VStack(alignment: .leading, spacing: 8) {
+                            Theme.kicker("This week").foregroundStyle(.secondary)
+                            Text(digest.text).font(.body)
+                        }
+                        .journalCard()
+                    }
+                    TrendsChartView(entries: Array(entries))
                     if tags.isEmpty {
                         Text("No tags yet — tags appear here once entries are polished.")
                             .font(.caption).foregroundStyle(.secondary)
@@ -155,7 +177,12 @@ struct TrendsView: View {
                                     summary = ""
                                     isLoadingSummary = true
                                     Task {
-                                        summary = await summarizer.trendSummary(entries: Array(entries), tag: tag)
+                                        // The theme summary upgrades the
+                                        // tag insight in place: FM prose
+                                        // when available, the deterministic
+                                        // trendSummary template as fallback.
+                                        let theme = await weeklySummaryService.themeSummary(entries: Array(entries), tag: tag)
+                                        summary = theme.text
                                         isLoadingSummary = false
                                     }
                                 } label: {
@@ -196,7 +223,21 @@ struct TrendsView: View {
             }
             .background(Theme.paper)
             .navigationTitle("Trends")
+            .task { await loadWeekly() }
+            .onChange(of: entries.count) { _, _ in
+                Task { await loadWeekly() }
+            }
         }
+    }
+
+    /// Loads (or reuses the cached) weekly digest. The service caches
+    /// by content hash, so re-opens with unchanged entries do no
+    /// model work.
+    private func loadWeekly() async {
+        guard !isLoadingWeekly else { return }
+        isLoadingWeekly = true
+        weeklyDigest = await weeklySummaryService.weeklySummary(entries: Array(entries))
+        isLoadingWeekly = false
     }
 }
 

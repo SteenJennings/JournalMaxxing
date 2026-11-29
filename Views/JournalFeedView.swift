@@ -20,6 +20,11 @@ struct JournalFeedView: View {
                             .font(.caption).foregroundStyle(.secondary)
                         Hairline().padding(.top, 4)
                     }
+                    if let pick = MemoryLane.pick(from: entries) {
+                        NavigationLink { EntryDetailView(entry: pick.entry) } label: {
+                            MemoryLaneCard(entry: pick.entry, reason: pick.reason)
+                        }.buttonStyle(.plain)
+                    }
                     if entries.isEmpty {
                         Text("No entries yet — start in Today tab.")
                             .font(.caption).foregroundStyle(.secondary)
