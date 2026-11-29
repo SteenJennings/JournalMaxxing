@@ -51,11 +51,17 @@ struct TrendsChartView: View {
     /// Summarizer.allTags for the set, then counts days per tag.
     /// Capped at six — this is a summary, not the full list.
     private var topTags: [(tag: String, days: Int)] {
-        Summarizer.allTags(in: entries)
-            .map { tag in (tag: tag, days: entries.filter { $0.projectTags.contains(tag) }.count) }
-            .sorted { $0.days > $1.days || ($0.days == $1.days && $0.tag < $1.tag) }
-            .prefix(6)
-            .map { $0 }
+        // Broken into explicit steps: the chained map/sorted/prefix
+        // was too much for the type-checker (CI: "unable to type-check
+        // this expression in reasonable time").
+        let counted: [(tag: String, days: Int)] = Summarizer.allTags(in: entries).map { tag in
+            (tag: tag, days: entries.filter { $0.projectTags.contains(tag) }.count)
+        }
+        let sorted = counted.sorted { a, b in
+            if a.days != b.days { return a.days > b.days }
+            return a.tag < b.tag
+        }
+        return Array(sorted.prefix(6))
     }
 
     var body: some View {
