@@ -45,6 +45,10 @@ struct MemoryLaneCard: View {
             if let localId = entry.highlightLocalId ?? entry.mediaLocalIds.first {
                 TimelineThumbnail(localId: localId)
                     .frame(height: 180)
+                    // The thumbnail's image is larger than the frame and
+                    // overflows it (it covered the date above and the
+                    // first line below in Appetize). Clip to the frame.
+                    .clipped()
             }
             Text(MemoryLane.firstLine(of: entry))
                 .font(.body)
