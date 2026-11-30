@@ -276,3 +276,25 @@ the entry still saves and says "Saved", so without the toast there's
 no on-screen signal the model didn't run), save failure, transcription
 start/stream failures, and the classify/re-classify completion
 summary (Foundation Models vs local-rules split).
+
+## Quality fixes before the on-device test (2026-11-30)
+
+Three queued swarm P1s that would bite during the test, fixed:
+- **Speech stop() killing a fresh recording.** The delayed 2s
+  watchdog in `stop()` cancelled `self.resultsTask` and overwrote
+  `self.transcript` unconditionally — if the user tapped the mic
+  again inside that window, `start()` had already reset the text
+  and installed a NEW results task, so the stale watchdog killed
+  the new recording and wiped its transcript. Now it captures the
+  task at stop time and only cancels that one, only nils the slot
+  if it's still the same task, and only applies the drained final
+  text if no new recording started (generation check).
+- **Transcript mirror wiping typed text.** The mirror replaced the
+  editor when NOT recording, so a stale transcript arriving after
+  stop wiped anything typed. The stop handler already appends the
+  leftover speech safely, so the mirror now only runs while
+  recording.
+- **Re-polish discarding stored photos.** `loadEntry` restored the
+  entry's photos into `suggestedAssets` but not `mediaOverride`,
+  so re-polishing re-ranked and replaced them. Now the stored
+  photos are set as `mediaOverride`, and re-polish keeps them.

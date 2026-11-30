@@ -97,14 +97,19 @@ struct TodayView: View {
                         .journalCard(padding: 12)
                         .focused($editorFocused)
                         .onChange(of: transcriber.transcript) { _, newValue in
+                            // Mirror only while recording. The old code
+                            // also replaced the editor when NOT recording
+                            // — a stale transcript arriving after stop
+                            // (or the delayed finalize) wiped anything
+                            // the user had typed. The stop handler below
+                            // already appends the leftover speech; the
+                            // mirror must never touch the editor after
+                            // recording ends.
                             if transcriber.isRecording {
                                 if transcript == lastMirroredTranscript || transcript == recordStartTranscript {
                                     transcript = newValue
                                     lastMirroredTranscript = newValue
                                 }
-                            } else if !newValue.isEmpty {
-                                transcript = newValue
-                                lastMirroredTranscript = newValue
                             }
                         }
                         .onChange(of: transcript) { _, newValue in
@@ -410,6 +415,11 @@ struct TodayView: View {
         mood = entry.mood
         entryLinks = entry.linkURLs
         suggestedAssets = AssetMediaLoader.fetchAssets(localIdentifiers: entry.mediaLocalIds)
+        // Re-polish must not discard the stored photos: treat them as
+        // hand-picks, so polishAndSave skips ranking and keeps them.
+        // Without this, editing the text and re-polishing re-ranked the
+        // day's photos and replaced the ones the entry already had.
+        if !suggestedAssets.isEmpty { mediaOverride = suggestedAssets }
         savedMessage = "Saved to your journal"
         if let draft = DraftStore.shared.draft(for: day), draft != transcript {
             transcript = draft

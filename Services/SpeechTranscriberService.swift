@@ -262,15 +262,28 @@ final class SpeechTranscriberService: ObservableObject {
         transcriber = nil
         Log.event("Speech", "stopped (final transcript \(transcript.count) chars)")
         if let session {
+            // The delayed watchdog must only touch THIS recording's
+            // task and text. The old code cancelled `self.resultsTask`
+            // and overwrote `self.transcript` after 2s — if the user
+            // tapped the mic again inside that window, `start()` had
+            // already reset the text and installed a NEW results task,
+            // so the stale watchdog killed the new recording and wiped
+            // its transcript. Capture the task, and only apply the
+            // drained final text if no new recording started since.
+            let staleTask = resultsTask
+            let gen = startGeneration
             Task {
                 try? await session.finalizeAndFinishThroughEndOfInput()
                 // The results task ends on its own when the stream closes;
                 // the watchdog only cancels one that is stuck.
                 try? await Task.sleep(for: .seconds(2))
-                self.resultsTask?.cancel()
-                self.resultsTask = nil
-                // Whatever drained in the meantime is the final text.
-                self.transcript = self.finalText + self.volatileText
+                staleTask?.cancel()
+                if self.resultsTask === staleTask { self.resultsTask = nil }
+                // Whatever drained in the meantime is the final text —
+                // but only if this is still the recording we stopped.
+                if self.startGeneration == gen {
+                    self.transcript = self.finalText + self.volatileText
+                }
             }
         } else {
             resultsTask?.cancel()
