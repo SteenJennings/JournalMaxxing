@@ -27,6 +27,11 @@ final class SpeechTranscriberService: ObservableObject {
     private var transcriber: SpeechTranscriber?
     private var inputContinuation: AsyncStream<AnalyzerInput>.Continuation?
     private var resultsTask: Task<Void, Never>?
+    /// Monotonic id for the results task. `Task` is a struct, so two
+    /// tasks can't be compared with `===` — this id is how `stop()`'s
+    /// delayed watchdog knows whether the live results task is still
+    /// the one it stopped (vs. a new recording's task).
+    private var resultsTaskGeneration = 0
     private let audioEngine = AVAudioEngine()
     private var converter: AVAudioConverter?
     private var finalText: String = ""
@@ -186,6 +191,7 @@ final class SpeechTranscriberService: ObservableObject {
             // Live results. If the stream dies while recording, the old
             // code only set the banner and left the engine running with
             // a frozen "Listening" state — stop cleanly instead.
+            resultsTaskGeneration += 1
             resultsTask = Task { [weak self] in
                 do {
                     for try await result in module.results {
@@ -268,20 +274,22 @@ final class SpeechTranscriberService: ObservableObject {
             // tapped the mic again inside that window, `start()` had
             // already reset the text and installed a NEW results task,
             // so the stale watchdog killed the new recording and wiped
-            // its transcript. Capture the task, and only apply the
-            // drained final text if no new recording started since.
+            // its transcript. Capture the task and its generation id
+            // (`Task` is a struct, so it has no `===` identity), and
+            // only touch the live state if no new recording started
+            // since — a new recording bumps `resultsTaskGeneration`.
             let staleTask = resultsTask
-            let gen = startGeneration
+            let taskGen = resultsTaskGeneration
             Task {
                 try? await session.finalizeAndFinishThroughEndOfInput()
                 // The results task ends on its own when the stream closes;
                 // the watchdog only cancels one that is stuck.
                 try? await Task.sleep(for: .seconds(2))
                 staleTask?.cancel()
-                if self.resultsTask === staleTask { self.resultsTask = nil }
+                if self.resultsTaskGeneration == taskGen { self.resultsTask = nil }
                 // Whatever drained in the meantime is the final text —
                 // but only if this is still the recording we stopped.
-                if self.startGeneration == gen {
+                if self.resultsTaskGeneration == taskGen {
                     self.transcript = self.finalText + self.volatileText
                 }
             }
