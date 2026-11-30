@@ -118,6 +118,59 @@ user can change them. And after the post goes out, there should be a
 fast way to go back in and grab a photo into it — post-save editing
 should be one tap, not a re-do of the entry.
 
+## P1 — Learning & cognition (exploration, 2026-11-30)
+
+### 13. Weekly goal tracking — EXPLORATION
+Steen: track a weekly goal, push on it in updates, and remind us about
+our goals on entry. Not a build yet — the exploration defines the shape.
+- A goal for the week (e.g. "run 3x", "write every day", "cook twice"),
+  set in plain words. The journal already encodes what happened
+  (tags, moods, text), so a goal like "run 3x" may be detectable from
+  entries — or the user confirms it. Exploration question: tag match,
+  user confirm, or both?
+- Pushed in updates: the weekly digest (Trends) shows where the goal
+  stands, as progress, not a verdict.
+- Reminded on entry: a line on the Today page when you open it to
+  journal — the goal and where you stand — not a notification.
+- Constraint to respect: the "Deliberately NOT" list bans streaks /
+  coaching / guilt mechanics. A goal reminder is a nudge, not a
+  streak. The exploration must draw that line explicitly: what counts
+  as a reminder vs. a guilt mechanic, and where the reminder lives so
+  it never becomes a red badge.
+
+### 14. Memory & recall: quizzing on past days, and a science-backed entry format — EXPLORATION
+Steen: quiz us on cognition about days in the past, or at least find a
+science-backed approach for the entry format to improve memory/recall.
+Two halves, one exploration.
+- (a) Quizzing: active recall of a past day — a question about what
+  happened ("what did you have for dinner last Tuesday?"), answered
+  from memory, then the entry reveals. The act of recalling is the
+  point; no score needed. Open questions: when does it appear (on
+  entry? inside Memory Lane? a weekly review?), and how is the day
+  chosen (spaced — days/weeks old — or recent)?
+- (b) Entry format for recall: what about how the entry is written
+  makes the day more memorable later? Candidates: a "what do you
+  want to remember about today?" prompt; writing before seeing the
+  photos; a one-line summary in your own words before the AI polish.
+- Science to verify in the exploration (starting hypotheses, not
+  settled design): retrieval practice / testing effect (recalling
+  beats re-reading — Roediger & Karpicke); spacing effect (recall
+  strengthens when spaced over days/weeks — Ebbinghaus; Memory Lane
+  already resurfaces deterministically, a quiz is the active
+  version); generation effect (your own words stick better than
+  readymade text — Slamecka & Graf); levels of processing /
+  elaboration (connecting the day to what you know — Craik &
+  Lockhart); cued-recall order (recall first, then check the photo —
+  photo first turns it into recognition, which is weaker); and the
+  photo-taking impairment effect (offloading to the camera can weaken
+  memory for the moment — Henkel; directly relevant, since the app
+  auto-attaches photos).
+- The live tension to resolve: if the AI rewrites your words, the
+  generation effect suggests you remember less. The exploration
+  should test whether a "your words first, polish second" order
+  preserves the memory benefit, and whether the polish should stay
+  visibly separate from what you actually wrote.
+
 ## Pre-field-test fix (done in the taste pass, 2026-11-23)
 
 ### 9. Keyboard covering Polish + Save — DONE
