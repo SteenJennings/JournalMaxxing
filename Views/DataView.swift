@@ -24,6 +24,7 @@ struct DataView: View {
     @State private var isRawSeed = false
     @State private var isClassifying = false
     @State private var classifyMessage: String?
+    @State private var showReclassifyConfirm = false
     @StateObject private var summarizer = Summarizer()
     @ObservedObject private var diagnostics = DiagnosticsLog.shared
 
@@ -156,6 +157,37 @@ struct DataView: View {
                         }
                         if let classifyMessage {
                             Text(classifyMessage).font(.caption).foregroundStyle(.secondary)
+                        }
+                        Text("Re-classify re-runs the polish pipeline over every entry with a transcript — even ones that already have tags. That's the model-tuning loop: change the prompt or swap the model, re-run it, and the historical entries get re-classified under the new model. Your spoken words are never touched; only the polished text, tags, and mood are rewritten.")
+                            .font(.caption).foregroundStyle(.secondary)
+                        Button(isClassifying ? "Classifying…" : "Re-classify all entries") {
+                            showReclassifyConfirm = true
+                        }
+                        .buttonStyle(.bordered).tint(Theme.ink)
+                        .disabled(isClassifying)
+                        .confirmationDialog(
+                            "Re-classify all entries?",
+                            isPresented: $showReclassifyConfirm,
+                            titleVisibility: .visible
+                        ) {
+                            Button("Re-classify all", role: .destructive) {
+                                isClassifying = true
+                                classifyMessage = nil
+                                Task {
+                                    let result = await BackfillClassifier.reclassifyAll(into: modelContext, summarizer: summarizer) { done, total in
+                                        classifyMessage = "Re-classified \(done) of \(total)…"
+                                    }
+                                    if result.classified == 0 {
+                                        classifyMessage = "No entries with a transcript to re-classify."
+                                    } else {
+                                        classifyMessage = "Re-classified \(result.classified) entries — \(result.foundationModels) with Foundation Models, \(result.fallback) with local rules."
+                                    }
+                                    isClassifying = false
+                                }
+                            }
+                            Button("Cancel", role: .cancel) {}
+                        } message: {
+                            Text("This overwrites the polished text, tags, and mood on every entry. Your raw transcripts are kept — they can always be re-classified again.")
                         }
                         if sampleSeeded {
                             Button("Clear sample journal", role: .destructive) {

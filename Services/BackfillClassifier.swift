@@ -10,6 +10,16 @@ import SwiftData
 /// honest test of whether the model categorizes well: compare the tags
 /// it assigns against what the entry actually says.
 ///
+/// Two modes, one loop:
+/// - `classifyUntagged`: only entries with an empty polished text.
+///   The first pass over a raw seed or an import.
+/// - `reclassifyAll`: every entry with a raw transcript, overwriting
+///   polished text, tags, and mood. The point of this one is model
+///   tuning: change the polish prompt (or swap the model), re-run it,
+///   and the historical entries get re-classified under the new model.
+///   The raw transcript is never touched — it's the source of truth,
+///   and the AI fields are regenerable from it.
+///
 /// Runs on the main actor because `Summarizer` is one, and saves every
 /// 10 entries so a long run (a five-month raw seed is ~96 entries)
 /// doesn't lose work if it's interrupted. Progress is reported per
@@ -31,6 +41,29 @@ enum BackfillClassifier {
             predicate: #Predicate { $0.polishedText.isEmpty && !$0.rawTranscript.isEmpty },
             sortBy: [SortDescriptor(\.date)]
         )
+        return await run(into: context, summarizer: summarizer, descriptor: descriptor, onProgress: onProgress)
+    }
+
+    @MainActor
+    static func reclassifyAll(
+        into context: ModelContext,
+        summarizer: Summarizer,
+        onProgress: (Int, Int) -> Void
+    ) async -> Result {
+        let descriptor = FetchDescriptor<DayEntry>(
+            predicate: #Predicate { !$0.rawTranscript.isEmpty },
+            sortBy: [SortDescriptor(\.date)]
+        )
+        return await run(into: context, summarizer: summarizer, descriptor: descriptor, onProgress: onProgress)
+    }
+
+    @MainActor
+    private static func run(
+        into context: ModelContext,
+        summarizer: Summarizer,
+        descriptor: FetchDescriptor<DayEntry>,
+        onProgress: (Int, Int) -> Void
+    ) async -> Result {
         guard let entries = try? context.fetch(descriptor), !entries.isEmpty else {
             return Result(classified: 0, foundationModels: 0, fallback: 0)
         }

@@ -217,3 +217,18 @@ Steen's question, answered honestly: the tagged seed's tags are hand-written, an
 - Data tab → Sample journal: "Load raw journal (untagged)" then "Classify with on-device AI". The classifier covers all untagged entries, not just seeded ones, so it also backfills imported raw entries. Takes a few minutes for five months.
 - The honest check after classifying: compare the model's tags against what each entry actually says, and watch Trends — the chart, pills, and digest are now the model's work, not hand-written. Wrong or generic tags are a polish-prompt finding, not a chart finding.
 - Appetize caveat: the flow runs there too, but only the local-rules fallback, so an Appetize classify proves the mechanics, not the model's judgment. The real test is on device.
+
+## Re-classify (2026-11-30)
+
+`BackfillClassifier` has two modes over one loop. `classifyUntagged`
+(first pass: empty polished text only) and `reclassifyAll` (every
+entry with a transcript, overwriting polished text/tags/mood). The
+second is the model-tuning loop Steen asked for: change the prompt or
+swap the model, re-run it, and historical entries get re-classified
+under the new model — no re-seeding, no re-dictating. The raw
+transcript is never touched; it's the source of truth and the AI
+fields are regenerable from it. Data tab button is behind a
+confirmation dialog because it overwrites. Once the journal is on
+Steen's phone, the data is permanent there (SwiftData store survives
+the 7-day re-sign; only deleting the app loses it), so seed +
+classify is a one-time setup and re-classify is the ongoing tool.
