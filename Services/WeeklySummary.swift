@@ -285,17 +285,24 @@ final class WeeklySummaryService: ObservableObject {
 
     static func weeklyFacts(_ window: [DayEntry]) -> WeeklyFacts {
         var tagCounts: [String: Int] = [:]
-        var moods: [String] = []
+        var moodCounts: [String: Int] = [:]
         var favoriteDate: Date?
         for e in window {
             for t in e.projectTags { tagCounts[t, default: 0] += 1 }
-            if let m = e.mood, !m.isEmpty, !moods.contains(m) { moods.append(m) }
+            if let m = e.mood, !m.isEmpty { moodCounts[m, default: 0] += 1 }
             if e.isFavorite { favoriteDate = e.date }
         }
         let topTags = tagCounts.sorted {
             if $0.value != $1.value { return $0.value > $1.value }
             return $0.key < $1.key
         }.prefix(3).map { (tag: $0.key, count: $0.value) }
+        // Moods by frequency, top 3 — the old code listed every distinct
+        // mood in appearance order, which over five months was a 21-word
+        // wall that said nothing. The dominant moods are the summary.
+        let moods = moodCounts.sorted {
+            if $0.value != $1.value { return $0.value > $1.value }
+            return $0.key < $1.key
+        }.prefix(3).map(\.key)
         let sorted = window.sorted { $0.date < $1.date }
         return WeeklyFacts(
             daysLogged: window.count,
@@ -369,20 +376,19 @@ final class WeeklySummaryService: ObservableObject {
         "Summarize these days about '\(tag)' in 2 plain sentences:\n" + dayLines(for: window).joined(separator: "\n")
     }
 
-    /// Structured digest, not fake prose: day count, top tags, moods.
-    /// This is what the weekly card shows when the model is unavailable
-    /// — honest and still useful. Deliberately just the facts paragraph:
-    /// the per-day dump made the card a wall of text that buried the
-    /// chart below it. The days themselves are one tab away, in Journal.
+    /// Structured digest, not fake prose: day count, span, and the
+    /// dominant moods. This is what the period card shows when the
+    /// model is unavailable — honest and still useful. Deliberately
+    /// short: the top tags already sit in the pills directly above
+    /// this card, so repeating them here was pure duplication, and
+    /// listing every mood that ever appeared was a wall that said
+    /// nothing. The days themselves are one tab away, in Journal.
     static func fallbackWeeklyText(_ window: [DayEntry]) -> String {
         let facts = weeklyFacts(window)
         let span = "\(facts.startDate.formatted(date: .abbreviated, time: .omitted)) – \(facts.endDate.formatted(date: .abbreviated, time: .omitted))"
         var head = "\(facts.daysLogged) day\(facts.daysLogged == 1 ? "" : "s") logged, \(span)."
-        if !facts.topTags.isEmpty {
-            head += " Top tags: " + facts.topTags.map { "\($0.tag) ×\($0.count)" }.joined(separator: ", ") + "."
-        }
         if !facts.moods.isEmpty {
-            head += " Moods: " + facts.moods.joined(separator: ", ") + "."
+            head += " Most days felt " + facts.moods.joined(separator: ", ") + "."
         }
         return head
     }
