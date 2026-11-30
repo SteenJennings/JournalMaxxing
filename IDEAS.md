@@ -4,6 +4,16 @@ Parked product ideas from Steen — not prioritized, not started, just
 tracked so nothing gets lost. When one gets picked up, it moves to
 `BACKLOG.md` with a priority and a spec. Newest first.
 
+## Eventually — Accounts, server, cloud storage (Steen, 2026-11-30)
+
+The local-first setup is great for now, but eventually the app will
+need login, a server, and cloud storage (e.g. Supabase) — for backup,
+sync across devices, and anything that needs a server-side view of the
+journal. Not now; tracked here for later. The local store stays the
+source of truth on the phone; the server is a later layer, not a
+replacement for the on-device models (polish, transcription, and photo
+analysis stay on-device).
+
 ## 2026-11-30 — Scrapbook customization + day media (Steen, voice)
 
 - **Voice-derived photo captions ("Dinner at Duke's" footer).** A line
