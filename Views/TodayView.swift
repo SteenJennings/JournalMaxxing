@@ -492,6 +492,13 @@ struct TodayView: View {
         isPolishing = true
         savedMessage = nil
         let result = await summarizer.polishFull(transcript: text)
+        // Debug toast: the fallback is otherwise invisible — the entry
+        // still saves and says "Saved to your journal", so without
+        // this there's no on-screen signal that the model didn't run.
+        // The log has the same fact; the toast is the immediate one.
+        if summarizer.lastBackendUsed.hasPrefix("Local rules") {
+            ToastCenter.shared.show("Polish fell back to local rules — Foundation Models didn't run")
+        }
         // SAVE FIRST, then rank. The old order awaited ranking before
         // any persistence, so a crash or stall in the ranking pipeline
         // (the Appetize repro: the app dies whenever the day has a
@@ -604,6 +611,7 @@ struct TodayView: View {
             if pendingRollover != nil { checkDayRollover() }
         } catch {
             savedMessage = "Could not save: \(error.localizedDescription)"
+            ToastCenter.shared.show("Save failed: \(error.localizedDescription)")
             Log.event("Save", "entry save FAILED: \(error.localizedDescription)")
         }
     }

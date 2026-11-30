@@ -204,6 +204,7 @@ final class SpeechTranscriberService: ObservableObject {
                     await MainActor.run { [weak self] in
                         guard let self, self.isRecording else { return }
                         self.errorMessage = "Transcription stopped unexpectedly."
+                        ToastCenter.shared.show("Transcription stopped unexpectedly")
                         Log.event("Speech", "results stream ended while recording - stopped")
                         self.stop()
                     }
@@ -211,6 +212,7 @@ final class SpeechTranscriberService: ObservableObject {
                     await MainActor.run { [weak self] in
                         guard let self else { return }
                         self.errorMessage = "Transcription stopped unexpectedly."
+                        ToastCenter.shared.show("Transcription error: \(error.localizedDescription)")
                         Log.event("Speech", "results stream error: \(error.localizedDescription)")
                         if self.isRecording { self.stop() }
                     }
@@ -235,6 +237,7 @@ final class SpeechTranscriberService: ObservableObject {
             isRecording = true
         } catch {
             errorMessage = "Could not start transcription: \(error.localizedDescription)"
+            ToastCenter.shared.show("Could not start transcription: \(error.localizedDescription)")
             Log.event("Speech", "start failed: \(error.localizedDescription)")
             stop()
         }

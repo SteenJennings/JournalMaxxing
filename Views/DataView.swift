@@ -151,6 +151,7 @@ struct DataView: View {
                                         classifyMessage = "No untagged entries to classify."
                                     } else {
                                         classifyMessage = "Classified \(result.classified) entries — \(result.foundationModels) with Foundation Models, \(result.fallback) with local rules. Check Trends: the tags and digest are now the model's work, not hand-written."
+                                        ToastCenter.shared.show("Classified \(result.classified) entries — \(result.foundationModels) Foundation Models, \(result.fallback) local rules")
                                     }
                                     isClassifying = false
                                 }
@@ -185,6 +186,7 @@ struct DataView: View {
                                         classifyMessage = "No entries with a transcript to re-classify."
                                     } else {
                                         classifyMessage = "Re-classified \(result.classified) entries — \(result.foundationModels) with Foundation Models, \(result.fallback) with local rules."
+                                        ToastCenter.shared.show("Re-classified \(result.classified) entries — \(result.foundationModels) Foundation Models, \(result.fallback) local rules")
                                     }
                                     isClassifying = false
                                 }

@@ -259,3 +259,20 @@ real FM polish, real transcription, and real photo ranking. Send the
 log (Data tab → Share log) after a test session, plus the iOS crash
 log from Settings → Privacy & Security → Analytics & Improvements →
 Analytics Data if the app itself dies.
+
+## Debug toasts (2026-11-30)
+
+Failures used to hide in the diagnostics log until someone shared it.
+Now they also surface on screen the moment they happen — but only in
+Debug builds. `ToastCenter` (`App/ToastCenter.swift`) is a
+`#if DEBUG`-gated singleton: `show` is a no-op in Release, so a
+release build never shows them. The toast is a small ink-on-paper
+pill at the top of the screen, auto-clears after 4s, never intercepts
+taps, and a newer toast replaces an older one. Every toast site also
+writes a `Log.event` — the toast is the immediate signal, the log is
+the durable record.
+Wired sites: polish falling back to local rules (the important one —
+the entry still saves and says "Saved", so without the toast there's
+no on-screen signal the model didn't run), save failure, transcription
+start/stream failures, and the classify/re-classify completion
+summary (Foundation Models vs local-rules split).

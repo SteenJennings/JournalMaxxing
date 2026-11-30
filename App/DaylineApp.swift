@@ -27,6 +27,8 @@ struct DaylineApp: App {
 }
 
 struct ContentView: View {
+    @StateObject private var toastCenter = ToastCenter.shared
+
     var body: some View {
         TabView {
             TodayView()
@@ -48,5 +50,11 @@ struct ContentView: View {
         // Ink only: the tab bar is chrome, and ink marks the thing
         // that matters (mic, selected day, favorite mark).
         .tint(Theme.ink)
+        // Debug toast overlay: failures surface on screen the moment
+        // they happen (Debug builds only — ToastCenter.show is a
+        // no-op in Release). Never intercepts taps.
+        .overlay(alignment: .top) {
+            DebugToastView(center: toastCenter)
+        }
     }
 }
