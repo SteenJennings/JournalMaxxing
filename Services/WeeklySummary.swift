@@ -263,7 +263,10 @@ final class WeeklySummaryService: ObservableObject {
             if let m = e.mood, !m.isEmpty, !moods.contains(m) { moods.append(m) }
             if e.isFavorite { favoriteDate = e.date }
         }
-        let topTags = tagCounts.sorted { $0.value > $1.value }.prefix(3).map { (tag: $0.key, count: $0.value) }
+        let topTags = tagCounts.sorted {
+            if $0.value != $1.value { return $0.value > $1.value }
+            return $0.key < $1.key
+        }.prefix(3).map { (tag: $0.key, count: $0.value) }
         let sorted = window.sorted { $0.date < $1.date }
         return WeeklyFacts(
             daysLogged: window.count,
