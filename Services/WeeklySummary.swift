@@ -159,6 +159,35 @@ final class WeeklySummaryService: ObservableObject {
         return WeeklyDigest(text: text, facts: facts, backend: backend, generatedAt: Date(), cached: false)
     }
 
+    /// One short summary for an arbitrary period (a Trends range). The
+    /// caller passes the window — already filtered to the range and
+    /// capped at the most recent 30 entries, so the model prompt stays
+    /// bounded. Same shape as weeklySummary: facts + FM prose when
+    /// available, the facts paragraph as fallback.
+    func periodSummary(entries: [DayEntry]) async -> WeeklyDigest {
+        let window = entries.sorted { $0.date > $1.date }
+        let facts = Self.weeklyFacts(window)
+        let hash = Self.contentHash(entries: window, scope: "period")
+        let key = "period:\(hash)"
+        if let hit = cache[key] {
+            return WeeklyDigest(text: hit.text, facts: facts, backend: hit.backend, generatedAt: hit.generatedAt, cached: true)
+        }
+        let text: String
+        let backend: SummaryBackend
+        if window.isEmpty {
+            text = "No entries in this range yet."
+            backend = .localRules
+        } else if let prose = await respond(prompt: Self.periodPrompt(window), instructions: Self.periodInstructions), !prose.isEmpty {
+            text = prose
+            backend = .foundationModels
+        } else {
+            text = Self.fallbackWeeklyText(window)
+            backend = .localRules
+        }
+        store(key: key, text: text, backend: backend)
+        return WeeklyDigest(text: text, facts: facts, backend: backend, generatedAt: Date(), cached: false)
+    }
+
     /// One short summary for a tag over the last 30 days — the same
     /// window `Summarizer.trendSummary` uses, so this upgrades the
     /// Trends tag-insight card in place. Empty → the trendSummary
@@ -316,6 +345,17 @@ final class WeeklySummaryService: ObservableObject {
 
     static func weeklyPrompt(_ window: [DayEntry]) -> String {
         "Summarize this week in 2-3 plain sentences:\n" + dayLines(for: window).joined(separator: "\n")
+    }
+
+    static let periodInstructions = """
+        You summarize a personal journal period. Use only the entries given. \
+        Never invent details that are not in them. Write 2-3 plain sentences: \
+        what the period was about, what recurred, and how it felt (from the moods). \
+        No advice, no coaching, no streaks, no goals, no scores.
+        """
+
+    static func periodPrompt(_ window: [DayEntry]) -> String {
+        "Summarize this period in 2-3 plain sentences:\n" + dayLines(for: window).joined(separator: "\n")
     }
 
     static let themeInstructions = """

@@ -2,9 +2,9 @@ import SwiftUI
 import SwiftData
 
 /// The visual Trends section: entries per month as thin ink bars, and
-/// the top tags as plain words. Ink on paper only — no color, no
-/// gridlines, no chart chrome. The bars stand on a single hairline,
-/// which is the whole "axis".
+/// the top tags as pills (a chip per tag with its day count). Ink on
+/// paper only — no color, no gridlines, no chart chrome. The bars stand
+/// on a single hairline, which is the whole "axis".
 ///
 /// This is the at-a-glance summary. It does NOT replace the tag list
 /// in TrendsView — the list stays the interactive surface (tap a tag
@@ -142,18 +142,30 @@ struct TrendsChartView: View {
 
     // MARK: - Top tags
 
-    /// Tags as words, not pills — the same voice as TagLine, with the
-    /// day count after each word ("dog 4 · brunch 3"). The full
-    /// tappable list with "N days" per tag still lives below this
-    /// section in TrendsView; this line is the summary.
+    /// Top tags as pills — a chip per tag with its day count, in a
+    /// horizontal scroll. Reads as a tag cloud at a glance: the most
+    /// frequent tags come first. The full tappable list with "N days"
+    /// per tag still lives below this section in TrendsView; this row
+    /// is the summary.
     private var topTagsLine: some View {
         Group {
             if topTags.isEmpty {
                 Text("No tags yet — tags appear once entries are polished.")
                     .font(.caption).foregroundStyle(.secondary)
             } else {
-                Text(topTags.map { "\($0.tag) \($0.days)" }.joined(separator: " · "))
-                    .font(.caption).foregroundStyle(.secondary)
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 8) {
+                        ForEach(topTags, id: \.tag) { item in
+                            Text("\(item.tag) \(item.days)")
+                                .font(.caption).monospacedDigit()
+                                .foregroundStyle(Theme.ink)
+                                .padding(.horizontal, 10)
+                                .padding(.vertical, 6)
+                                .background(Theme.card)
+                                .clipShape(Capsule())
+                        }
+                    }
+                }
             }
         }
     }

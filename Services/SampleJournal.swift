@@ -3,11 +3,11 @@ import Photos
 import SwiftData
 import UIKit
 
-/// A week of sample entries with photos, so the scrapbook, Year, and
-/// Trends can be seen with real content before the user has journaled
-/// for a week — and so design checks in Appetize don't need the ranking
-/// pipeline (the seed sets the picks directly, which sidesteps the
-/// Appetize ranking crash entirely).
+/// Five months of sample entries (July 1, 2026 to today), so the
+/// scrapbook, Year, and Trends can be seen with real volume before the
+/// user has journaled for months — and so design checks in Appetize
+/// don't need the ranking pipeline (the seed sets the picks directly,
+/// which sidesteps the Appetize ranking crash entirely).
 ///
 /// The photos are bundled in `App/SampleData/` and saved to the photo
 /// library on seed, so they come back as real PHAssets and flow through
@@ -139,10 +139,8 @@ enum SampleJournal {
         }
     }
 
-    private static func noon(daysAgo: Int) -> Date {
-        let calendar = Calendar.current
-        let day = calendar.date(byAdding: .day, value: -daysAgo, to: Date()) ?? Date()
-        return calendar.date(bySettingHour: 12, minute: 0, second: 0, of: day) ?? day
+    private static func noon(on day: Date) -> Date {
+        Calendar.current.date(bySettingHour: 12, minute: 0, second: 0, of: day) ?? day
     }
 
     private struct Spec {
@@ -155,73 +153,87 @@ enum SampleJournal {
         var favorite: Bool = false
     }
 
-    /// Seven days, newest first. Four days carry a photo; three are
-    /// text-only. The words are written to read like a real week, not a
-    /// lorem ipsum — the point is to judge the scrapbook and the feed
-    /// with content that feels lived in.
-    private static func sampleEntries(photoIDs: [String: String]) -> [Spec] {
-        let dog = photoIDs["seed-dog"].map { [$0] } ?? []
-        let brunch = photoIDs["seed-brunch"].map { [$0] } ?? []
-        let sunset = photoIDs["seed-sunset"].map { [$0] } ?? []
-        let mountain = photoIDs["seed-mountain"].map { [$0] } ?? []
-        return [
-            Spec(
-                date: noon(daysAgo: 0),
-                raw: "Took the dog out to the park this morning, he was all over the place, chasing everything. Felt good to get out before the day started.",
-                polished: "Morning at the park with the dog, who was all over the place chasing everything. A good way to start the day before it filled up.",
-                mood: "calm",
-                tags: ["dog", "park"],
-                media: dog
-            ),
-            Spec(
-                date: noon(daysAgo: 1),
-                raw: "Brunch at the cafe, eggs and avocado and black coffee, sat outside for a while. Slow morning, good food.",
-                polished: "Brunch at the cafe — eggs, avocado, black coffee — sitting outside for a while. A slow morning and good food.",
-                mood: "easy",
-                tags: ["brunch", "food"],
-                media: brunch
-            ),
-            Spec(
-                date: noon(daysAgo: 2),
-                raw: "Walked up to the ridge at sunset, sky went pink and orange, city below. Quiet, just me and the dog.",
-                polished: "Up to the ridge at sunset, the sky going pink and orange over the city below. Quiet — just me and the dog.",
-                mood: "quiet",
-                tags: ["sunset", "walk"],
-                media: sunset
-            ),
-            Spec(
-                date: noon(daysAgo: 3),
-                raw: "First day on the mountain, fresh powder, cold air, legs were burning by the last run but it was worth it.",
-                polished: "First day on the mountain. Fresh powder, cold air, legs burning by the last run — worth every bit of it.",
-                mood: "alive",
-                tags: ["skiing", "mountain"],
-                media: mountain,
-                favorite: true
-            ),
-            Spec(
-                date: noon(daysAgo: 4),
-                raw: "Coffee and the notebook this morning, wrote for a bit, thoughts were scattered but it helped to get them down.",
-                polished: "Coffee and the notebook this morning. Wrote for a bit — thoughts scattered, but getting them down helped.",
-                mood: "focused",
-                tags: ["writing", "morning"],
-                media: []
-            ),
-            Spec(
-                date: noon(daysAgo: 5),
-                raw: "Gym after work, leg day, knees felt okay today. Then a quiet evening, early night.",
-                polished: "Gym after work — leg day, and the knees felt okay today. A quiet evening after, and an early night.",
-                mood: "steady",
-                tags: ["gym", "work"],
-                media: []
-            ),
-            Spec(
-                date: noon(daysAgo: 6),
-                raw: "Slow day, read for a while, went for a short walk, nothing much happened and that was kind of the point.",
-                polished: "A slow day. Read for a while, took a short walk. Nothing much happened, and that was kind of the point.",
-                mood: "slow",
-                tags: ["reading", "rest"],
-                media: []
-            ),
-        ]
+    /// Deterministic hash of a day, so the seed is the same every time
+    /// it runs. Two hashes from one value: the low bits pick whether
+    /// the day is a journal day, the shifted bits pick the template,
+    /// photo, and favorite. No randomness, no state.
+    private static func dayHash(_ day: Date) -> Int {
+        let cal = Calendar.current
+        let doy = cal.ordinality(of: .day, in: .year, for: day) ?? 0
+        let year = cal.component(.year, from: day)
+        var h = (doy &* 2654435761) & 0x7fffffff
+        h ^= year &* 97
+        return h
     }
+
+    /// Mock entries back to July 1, 2026 — about five months, so the
+    /// Trends chart has real shape (multiple months, tags that recur
+    /// with counts above one) instead of a single week. The words are
+    /// written to read like a real five months, not lorem ipsum.
+    /// ~65% of days are journal days; ~35% of those carry a photo
+    /// (cycling the four bundled photos); ~5% are favorites.
+    private static func sampleEntries(photoIDs: [String: String]) -> [Spec] {
+        let photos = photoNames.compactMap { photoIDs[$0] }
+        let cal = Calendar.current
+        let start = cal.date(from: DateComponents(year: 2026, month: 7, day: 1)) ?? Date()
+        let today = cal.startOfDay(for: Date())
+        var specs: [Spec] = []
+        var day = start
+        while day <= today {
+            let h = dayHash(day)
+            if h % 100 < 65 {
+                let template = templates[(h >> 4) % templates.count]
+                var media: [String] = []
+                if !photos.isEmpty && h % 100 < 35 {
+                    media = [photos[(h >> 8) % photos.count]]
+                }
+                specs.append(Spec(
+                    date: noon(on: day),
+                    raw: template.polished,
+                    polished: template.polished,
+                    mood: template.mood,
+                    tags: template.tags,
+                    media: media,
+                    favorite: h % 100 < 5
+                ))
+            }
+            guard let next = cal.date(byAdding: .day, value: 1, to: day) else { break }
+            day = next
+        }
+        return specs
+    }
+
+    /// The mock week: realistic daily-life entries with recurring tags
+    /// (dog, gym, run, food, cooking, walk, coffee, reading) so counts
+    /// build up over five months instead of every tag sitting at one.
+    private static let templates: [(polished: String, mood: String, tags: [String])] = [
+        ("Morning at the park with the dog, who was all over the place chasing everything. A good way to start the day before it filled up.", "calm", ["dog", "park"]),
+        ("Brunch at the cafe — eggs, avocado, black coffee — sitting outside for a while. A slow morning and good food.", "easy", ["brunch", "food"]),
+        ("Up to the ridge at sunset, the sky going pink and orange over the city below. Quiet — just me and the dog.", "quiet", ["sunset", "walk"]),
+        ("First day on the mountain. Fresh powder, cold air, legs burning by the last run — worth every bit of it.", "alive", ["skiing", "mountain"]),
+        ("Coffee and the notebook this morning. Wrote for a bit — thoughts scattered, but getting them down helped.", "focused", ["writing", "morning"]),
+        ("Gym after work — leg day, and the knees felt okay today. A quiet evening after, and an early night.", "steady", ["gym", "work"]),
+        ("A slow day. Read for a while, took a short walk. Nothing much happened, and that was kind of the point.", "slow", ["reading", "rest"]),
+        ("Ran along the water this morning, cool air, legs felt light for once. Coffee after, then a proper breakfast.", "energized", ["run", "morning"]),
+        ("Cooked dinner tonight — pasta, garlic, tomatoes, a glass of wine. Simple and exactly right.", "content", ["cooking", "food"]),
+        ("Long day at work, deadline pressure, stayed late. Tired but the thing shipped.", "tired", ["work", "late"]),
+        ("Farmers market this morning — tomatoes, peaches, flowers. Came home and made a big salad.", "easy", ["food", "market"]),
+        ("Dinner with friends, laughed a lot, stayed too late. Needed that.", "warm", ["friends", "food"]),
+        ("Rainy day, stayed in. Read most of the afternoon, made tea, did nothing in particular.", "cozy", ["reading", "rain"]),
+        ("Hiked with the dog, up through the trees to the lookout. Legs tired, head clear.", "alive", ["hiking", "dog"]),
+        ("Stretched properly this morning for once — hips, hamstrings, calves. Everything feels looser.", "loose", ["stretch", "morning"]),
+        ("Bike ride after work, down to the water and back. Wind in my face, easy pace.", "free", ["bike", "morning"]),
+        ("Movie night, couch, blanket, something dumb and fun. Didn't think about work once.", "relaxed", ["movie", "rest"]),
+        ("Called Mom, caught up for an hour. She's doing well, the house stuff is moving along.", "warm", ["family", "call"]),
+        ("Sunday meal prep — roasted a tray of vegetables, made rice, portioned it all out. Week sorted.", "steady", ["cooking", "food"]),
+        ("Walked the beach at low tide, dog chasing the waves. Cold and bright and good.", "calm", ["walk", "beach"]),
+        ("Tried a new recipe — the sauce actually worked on the first try. Small win.", "proud", ["cooking", "food"]),
+        ("Long run today, further than last week. Slow and steady, no knee complaints.", "strong", ["run", "fitness"]),
+        ("Worked from the coffee shop, got through the backlog. Two coffees, one pastry, zero meetings.", "focused", ["work", "coffee"]),
+        ("Evening walk after dinner, streets quiet, lights coming on. Cleared my head.", "quiet", ["walk", "evening"]),
+        ("Bought flowers at the market — sunflowers, bright yellow. They make the kitchen feel different.", "bright", ["market", "flowers"]),
+        ("Game night with friends, cards and snacks, lost badly and didn't care.", "fun", ["friends", "games"]),
+        ("Early gym, in and out before the day started. Felt disciplined for once.", "disciplined", ["gym", "morning"]),
+        ("Drove out to watch the sunset, parked and just sat there for a while. Peaceful.", "peaceful", ["sunset", "drive"]),
+    ]
 }

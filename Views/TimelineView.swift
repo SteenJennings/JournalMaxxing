@@ -122,6 +122,22 @@ struct TimelineThumbnail: View {
     }
 }
 
+/// The Trends range: what the chart, top tags, tag list, and digest
+/// all summarize. Week is the last 7 days, Month the last 30, All is
+/// everything, Custom is a date range the user picks.
+enum TrendRange: String, CaseIterable, Identifiable {
+    case week, month, all, custom
+    var id: String { rawValue }
+    var label: String {
+        switch self {
+        case .week: return "Week"
+        case .month: return "Month"
+        case .all: return "All"
+        case .custom: return "Custom"
+        }
+    }
+}
+
 struct TrendsView: View {
     @Query(sort: \DayEntry.date, order: .reverse) var entries: [DayEntry]
     @StateObject var summarizer = Summarizer()
@@ -131,36 +147,85 @@ struct TrendsView: View {
     @State var isLoadingSummary = false
     @State var weeklyDigest: WeeklyDigest?
     @State var isLoadingWeekly = false
-    var tags: [String] { Summarizer.allTags(in: Array(entries)) }
+    @State var range: TrendRange = .all
+    @State var customStart = Calendar.current.date(byAdding: .month, value: -1, to: Date()) ?? Date()
+    @State var customEnd = Date()
+    @State var showCustomSheet = false
+
+    /// The entries in the selected range. Everything on this page —
+    /// the chart, top tags, tag list, and digest — reads from this,
+    /// so switching the range re-summarizes the whole page.
+    var rangedEntries: [DayEntry] {
+        let all = Array(entries)
+        let cal = Calendar.current
+        switch range {
+        case .week:
+            let start = cal.date(byAdding: .day, value: -6, to: cal.startOfDay(for: Date())) ?? .distantPast
+            return all.filter { $0.date >= start }
+        case .month:
+            let start = cal.date(byAdding: .day, value: -29, to: cal.startOfDay(for: Date())) ?? .distantPast
+            return all.filter { $0.date >= start }
+        case .all:
+            return all
+        case .custom:
+            let start = cal.startOfDay(for: customStart)
+            let end = cal.date(byAdding: .day, value: 1, to: cal.startOfDay(for: customEnd)) ?? .distantFuture
+            return all.filter { $0.date >= start && $0.date < end }
+        }
+    }
+
+    var tags: [String] { Summarizer.allTags(in: rangedEntries) }
+
+    var digestTitle: String {
+        switch range {
+        case .week: return "This week"
+        case .month: return "This month"
+        case .all: return "All time"
+        case .custom: return "Custom range"
+        }
+    }
+
     var body: some View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
                     VStack(alignment: .leading, spacing: 4) {
                         Theme.kicker("Trends").foregroundStyle(Theme.accentText)
-                        Text("\(entries.count) days · \(tags.count) tags")
+                        Text("\(rangedEntries.count) days · \(tags.count) tags")
                             .font(.caption).monospacedDigit().foregroundStyle(.secondary)
                         Hairline().padding(.top, 4)
                     }
+                    // Range filter: the whole page re-summarizes to
+                    // the selected range. Custom opens a date picker.
+                    Picker("Range", selection: $range) {
+                        ForEach(TrendRange.allCases) { r in
+                            Text(r.label).tag(r)
+                        }
+                    }
+                    .pickerStyle(.segmented)
+                    .onChange(of: range) { _, newValue in
+                        if newValue == .custom { showCustomSheet = true }
+                        Task { await loadDigest() }
+                    }
                     // The visual summary first: the month bars and top
-                    // tags are the at-a-glance read. The weekly digest
-                    // sits below it as the short paragraph, not a wall
-                    // of text that buries the chart.
-                    TrendsChartView(entries: Array(entries))
-                    // Weekly digest: one short summary of the past 7
-                    // days (facts always, FM prose when available).
-                    // Loads on appear; cached by content hash, so most
-                    // opens do no model work.
+                    // tags are the at-a-glance read. The digest sits
+                    // below it as the short paragraph, not a wall of
+                    // text that buries the chart.
+                    TrendsChartView(entries: rangedEntries)
+                    // Digest for the selected range (facts always, FM
+                    // prose when available). Loads on appear and when
+                    // the range changes; cached by content hash, so
+                    // most opens do no model work.
                     if isLoadingWeekly {
                         HStack(spacing: 8) {
                             ProgressView()
-                            Text("Reading your week…").font(.caption).foregroundStyle(.secondary)
+                            Text("Reading \(digestTitle.lowercased())…").font(.caption).foregroundStyle(.secondary)
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .journalCard()
                     } else if let digest = weeklyDigest {
                         VStack(alignment: .leading, spacing: 8) {
-                            Theme.kicker("This week").foregroundStyle(.secondary)
+                            Theme.kicker(digestTitle).foregroundStyle(.secondary)
                             Text(digest.text).font(.body)
                         }
                         .journalCard()
@@ -185,7 +250,7 @@ struct TrendsView: View {
                                         // tag insight in place: FM prose
                                         // when available, the deterministic
                                         // trendSummary template as fallback.
-                                        let theme = await weeklySummaryService.themeSummary(entries: Array(entries), tag: tag)
+                                        let theme = await weeklySummaryService.themeSummary(entries: rangedEntries, tag: tag)
                                         summary = theme.text
                                         isLoadingSummary = false
                                     }
@@ -198,7 +263,7 @@ struct TrendsView: View {
                                             .fontWeight(selectedTag == tag ? .semibold : .regular)
                                             .foregroundStyle(Theme.ink)
                                         Spacer()
-                                        Text("\(entries.filter { $0.projectTags.contains(tag) }.count) days")
+                                        Text("\(rangedEntries.filter { $0.projectTags.contains(tag) }.count) days")
                                             .font(.caption).monospacedDigit().foregroundStyle(.secondary)
                                     }
                                     .padding(.vertical, 10)
@@ -230,20 +295,44 @@ struct TrendsView: View {
             }
             .background(Theme.paper)
             .navigationTitle("Trends")
-            .task { await loadWeekly() }
+            .task { await loadDigest() }
             .onChange(of: entries.count) { _, _ in
-                Task { await loadWeekly() }
+                Task { await loadDigest() }
+            }
+            .onChange(of: customStart) { _, _ in
+                Task { await loadDigest() }
+            }
+            .onChange(of: customEnd) { _, _ in
+                Task { await loadDigest() }
+            }
+            .sheet(isPresented: $showCustomSheet) {
+                NavigationStack {
+                    Form {
+                        DatePicker("From", selection: $customStart, displayedComponents: .date)
+                        DatePicker("To", selection: $customEnd, displayedComponents: .date)
+                    }
+                    .navigationTitle("Custom range")
+                    .toolbar {
+                        ToolbarItem(placement: .confirmationAction) {
+                            Button("Done") { showCustomSheet = false }
+                        }
+                    }
+                }
+                .presentationDetents([.medium])
             }
         }
     }
 
-    /// Loads (or reuses the cached) weekly digest. The service caches
-    /// by content hash, so re-opens with unchanged entries do no
-    /// model work.
-    private func loadWeekly() async {
+    /// Loads (or reuses the cached) digest for the selected range. The
+    /// digest window is capped at the most recent 30 entries so the
+    /// model prompt stays bounded even for "All" over five months.
+    /// The service caches by content hash, so re-opens with unchanged
+    /// entries do no model work.
+    private func loadDigest() async {
         guard !isLoadingWeekly else { return }
         isLoadingWeekly = true
-        weeklyDigest = await weeklySummaryService.weeklySummary(entries: Array(entries))
+        let window = Array(rangedEntries.sorted { $0.date > $1.date }.prefix(30))
+        weeklyDigest = await weeklySummaryService.periodSummary(entries: window)
         isLoadingWeekly = false
     }
 }

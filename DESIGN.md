@@ -131,6 +131,31 @@ on it now. Three pieces, all ink on paper, all in the same voice:
   semantic search are not needed here (selection is by date window
   and tag) — they stay parked as DISCOVERY.md phase 7.
 
+## Trends volume, ranges, and pills (2026-11-29)
+
+Steen's verdict on the first seeded Trends: "really crushed and
+meaningless" — one week of data meant every tag sat at 1 and the
+digest was still just text. Two fixes, same day:
+
+- **Five months of mock data.** The sample journal now seeds July 1,
+  2026 to today (~100 entries, ~65% of days, deterministic by day
+  hash so the seed is identical every run). 28 realistic templates
+  with recurring tags (dog, gym, run, food, cooking, walk, coffee,
+  reading), ~35% of entry days carry a photo (cycling the four
+  bundled photos), ~5% are favorites. The chart now has real shape
+  across five months and tags have real counts.
+- **Trends range filter.** Week / Month / All / Custom, as a segmented
+  picker at the top of Trends. The chart, top tags, tag list, and
+  digest all re-summarize to the selected range. Custom opens a sheet
+  with From/To date pickers. The digest is a `periodSummary` for the
+  range (not the old 7-day window), capped at the most recent 30
+  entries so the model prompt stays bounded even for "All".
+- **Top tags are pills now.** A chip per tag with its day count, in a
+  horizontal scroll — the most frequent first. The word-cloud idea
+  (bigger = more frequent) stays open; pills are the first step.
+  The digest is still text for now; the volume is what makes it
+  readable.
+
 ## What we refuse
 
 - Streaks, scores, coaching copy, or anything that turns a journal
