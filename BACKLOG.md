@@ -103,6 +103,10 @@ should be editable after the AI drafts it, not just approvable.
   tied to a photo — e.g. the entry ends with a photo and the caption
   "Dinner at Duke's restaurant" under it, so a specific moment gets
   its own photo + line instead of being buried in the paragraph.
+  Steen (2026-11-30): the caption is translated from voice and
+  assigned to the photo in formatting — the AI lifts the line out of
+  the spoken entry and attaches it to the photo. Parked as a later
+  fix, not a now-build.
 
 ### 12. Day media surface + quick post-save photo add (parked 2026-11-30)
 Steen: "just some more ideas." The entry flow starts with text —
