@@ -232,3 +232,30 @@ confirmation dialog because it overwrites. Once the journal is on
 Steen's phone, the data is permanent there (SwiftData store survives
 the 7-day re-sign; only deleting the app loses it), so seed +
 classify is a one-time setup and re-classify is the ongoing tool.
+
+## Diagnostics logging for the on-device test (2026-11-30)
+
+The log already covered decision points (speech permissions/locale/
+download, polish backend + tags, photo fetch counts, saves, backfill
+totals) in a 500-line ring buffer at Application Support
+(`dayline-diagnostics.log`), mirrored to OSLog, shareable from the
+Data tab. Three gaps for debugging a real test, now closed:
+- **Taps.** Key actions log a `UI` line: Start/Stop recording,
+  Polish + Save, Load sample/raw journal, Classify, Re-classify
+  (confirmed), Clear sample journal, and every tab switch. So "I
+  tapped X and nothing happened" is checkable.
+- **Raw model response on parse failure.** When Foundation Models
+  returns no `POLISHED:` line, the log now keeps the first 400 chars
+  of the raw response — previously that was lost and the failure was
+  opaque. On success the parsed tags + the entry's polished text
+  suffice.
+- **Per-entry backfill lines.** One compact line per classified entry
+  (date, tags, mood, backend). The totals alone couldn't trace a bad
+  tag to its call; 96 lines is fine for a 500-line buffer on a test
+  run, and the dropped-lines marker records overflow.
+The log is the debug path on device: the simulator can prove the
+plumbing (file written, share works) but only the phone produces
+real FM polish, real transcription, and real photo ranking. Send the
+log (Data tab → Share log) after a test session, plus the iOS crash
+log from Settings → Privacy & Security → Analytics & Improvements →
+Analytics Data if the app itself dies.

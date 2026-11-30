@@ -76,6 +76,12 @@ enum BackfillClassifier {
             entry.mood = result.mood
             entry.updatedAt = Date()
             if summarizer.lastBackendUsed.hasPrefix("FoundationModels") { fm += 1 } else { fb += 1 }
+            // One compact line per entry: the date, what the model
+            // decided, and which backend ran it. This is how a bad tag
+            // gets traced back to the exact call — the totals alone
+            // can't do that. 96 entries is 96 lines, fine for a
+            // 500-line ring buffer on a test run.
+            Log.event("Backfill", "\(entry.date.formatted(date: .abbreviated, time: .omitted)): tags=[\(result.tags.joined(separator: ","))] mood=\(result.mood ?? "-") via \(summarizer.lastBackendUsed)")
             if i % 10 == 9 { try? context.save() }
             onProgress(i + 1, entries.count)
         }

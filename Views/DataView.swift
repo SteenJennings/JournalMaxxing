@@ -100,6 +100,7 @@ struct DataView: View {
                         Text("Load five months of sample entries with photos (July to today), so you can see the scrapbook, Journal feed, Year, and Trends with real content. The sample entries are tracked separately — clearing them never touches your real entries.")
                             .font(.caption).foregroundStyle(.secondary)
                         Button(sampleSeeded ? "Sample journal loaded" : "Load sample journal") {
+                            Log.event("UI", "tap Load sample journal")
                             isSeeding = true
                             sampleMessage = nil
                             Task {
@@ -117,6 +118,7 @@ struct DataView: View {
                         .buttonStyle(.bordered).tint(Theme.ink)
                         .disabled(isSeeding || sampleSeeded)
                         Button("Load raw journal (untagged)") {
+                            Log.event("UI", "tap Load raw journal (untagged)")
                             isSeeding = true
                             sampleMessage = nil
                             classifyMessage = nil
@@ -138,6 +140,7 @@ struct DataView: View {
                             Text("Runs the same polish pipeline live polish uses over every untagged entry — Foundation Models first, local rules fallback — and writes back polished text, tags, and mood. Takes a few minutes for five months; the count tells you how many entries the model actually ran on.")
                                 .font(.caption).foregroundStyle(.secondary)
                             Button(isClassifying ? "Classifying…" : "Classify with on-device AI") {
+                                Log.event("UI", "tap Classify with on-device AI")
                                 isClassifying = true
                                 classifyMessage = nil
                                 Task {
@@ -171,6 +174,7 @@ struct DataView: View {
                             titleVisibility: .visible
                         ) {
                             Button("Re-classify all", role: .destructive) {
+                                Log.event("UI", "tap Re-classify all (confirmed)")
                                 isClassifying = true
                                 classifyMessage = nil
                                 Task {
@@ -191,6 +195,7 @@ struct DataView: View {
                         }
                         if sampleSeeded {
                             Button("Clear sample journal", role: .destructive) {
+                                Log.event("UI", "tap Clear sample journal")
                                 let removed = SampleJournal.clearSeeded(into: modelContext)
                                 sampleMessage = "Cleared \(removed) sample entr\(removed == 1 ? "y" : "ies")."
                                 sampleSeeded = false

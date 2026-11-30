@@ -29,11 +29,21 @@ struct DaylineApp: App {
 struct ContentView: View {
     var body: some View {
         TabView {
-            TodayView().tabItem { Label("Today", systemImage: "mic.fill") }
-            JournalFeedView().tabItem { Label("Journal", systemImage: "book.pages") }
-            TimelineView().tabItem { Label("Year", systemImage: "calendar") }
-            TrendsView().tabItem { Label("Trends", systemImage: "chart.line.uptrend.xyaxis") }
-            DataView().tabItem { Label("Data", systemImage: "externaldrive") }
+            TodayView()
+                .onAppear { Log.event("UI", "tab Today") }
+                .tabItem { Label("Today", systemImage: "mic.fill") }
+            JournalFeedView()
+                .onAppear { Log.event("UI", "tab Journal") }
+                .tabItem { Label("Journal", systemImage: "book.pages") }
+            TimelineView()
+                .onAppear { Log.event("UI", "tab Year") }
+                .tabItem { Label("Year", systemImage: "calendar") }
+            TrendsView()
+                .onAppear { Log.event("UI", "tab Trends") }
+                .tabItem { Label("Trends", systemImage: "chart.line.uptrend.xyaxis") }
+            DataView()
+                .onAppear { Log.event("UI", "tab Data") }
+                .tabItem { Label("Data", systemImage: "externaldrive") }
         }
         // Ink only: the tab bar is chrome, and ink marks the thing
         // that matters (mic, selected day, favorite mark).

@@ -192,7 +192,11 @@ class Summarizer: ObservableObject {
             }
             let parsed = PolishResponseParser.parse(content)
             guard let polished = parsed.polished else {
-                Log.event("Polish", "FoundationModels returned no POLISHED: line - falling back")
+                // The raw response is the debug info here — without it,
+                // "no POLISHED: line" tells you nothing about what the
+                // model actually said. Truncated: the full response can
+                // be long and the entry already holds the transcript.
+                Log.event("Polish", "FoundationModels returned no POLISHED: line - falling back. Raw: \(content.prefix(400))")
                 return nil
             }
             let tags = parsed.tags.isEmpty ? extractTags(transcript) : parsed.tags

@@ -161,7 +161,10 @@ struct TodayView: View {
                             .accessibilityLabel("Add photos")
                             Spacer()
                         }
-                        Button { transcriber.toggle() } label: {
+                        Button {
+                            Log.event("UI", transcriber.isRecording ? "tap Stop recording" : "tap Start recording")
+                            transcriber.toggle()
+                        } label: {
                             Image(systemName: transcriber.isRecording ? "stop.fill" : "mic.fill")
                                 .font(.system(size: 26, weight: .semibold))
                                 .foregroundStyle(.white)
@@ -172,7 +175,10 @@ struct TodayView: View {
                         .accessibilityLabel(transcriber.isRecording ? "Stop recording" : "Start recording")
                     }
 
-                    Button { Task { await polishAndSave() } } label: {
+                    Button {
+                        Log.event("UI", "tap Polish + Save")
+                        Task { await polishAndSave() }
+                    } label: {
                         Label(isPolishing ? "Polishing..." : "Polish + Save", systemImage: "wand.and.stars")
                             .frame(maxWidth: .infinity)
                     }
