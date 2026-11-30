@@ -76,6 +76,10 @@ private struct JournalFeedRow: View {
             )
             Hairline()
         }
-        .task { assets = AssetMediaLoader.fetchAssets(localIdentifiers: entry.mediaLocalIds) }
+        // The task id is the media list: after editing a day's photos
+        // in EntryDetailView and returning, the row re-renders with the
+        // new entry but a bare .task would not re-run, so the scrapbook
+        // would show the old photos until the row scrolled off-screen.
+        .task(id: entry.mediaLocalIds) { assets = AssetMediaLoader.fetchAssets(localIdentifiers: entry.mediaLocalIds) }
     }
 }

@@ -156,6 +156,47 @@ digest was still just text. Two fixes, same day:
   The digest is still text for now; the volume is what makes it
   readable.
 
+## Quality swarm pass (2026-11-29)
+
+Second full audit (four lanes: data, Today flow, Trends/Journal/Year,
+app shell). One P0, the rest P1/P2. Fixed in this pass:
+
+- **P0 — Save-first (TodayView.polishAndSave).** The old order awaited
+  ranking before any persistence, so a crash or stall in ranking lost
+  the entry entirely (the Appetize repro). Now the entry is saved with
+  fallback picks before ranking runs; ranking only upgrades the
+  photos. Ranking also has a 30s timeout (first of ranking/sleep
+  wins). `rankedSuggest`/`suggest` take an explicit asset pool so a
+  day switch mid-polish can't rank the wrong day's photos, and
+  `mediaOverride` is snapshotted up front.
+- **YearCard overflow.** Portrait photos overflowed the 110pt frame
+  and covered the date/preview — same mechanism as the Memory Lane
+  card. Fixed with `.clipped()`.
+- **Journal feed stale photos.** The row's `.task` had no id, so edited
+  photos didn't refresh until the row scrolled off-screen. Now
+  `.task(id: entry.mediaLocalIds)`.
+- **Digest race.** Switching Trends ranges mid-load showed the old
+  range's digest under the new title. Fixed with a generation counter.
+- **Tag-insight race.** Tapping two tags quickly could show the first
+  tag's text under the second's heading. Fixed by checking
+  `selectedTag == tag` on completion.
+- **All-time digest lied.** The 30-entry cap made the facts say "30
+  days" while the header said "100 days". The cap is removed; the
+  model prompt is already budgeted by `dayLines`.
+- **Tab-bar clearance.** Today, Year, Data, and EntryDetailView now
+  have the same 80pt bottom padding Trends and Journal already had.
+- **DataView copy.** "Load a week of sample entries" now says five
+  months.
+
+Still open (queued, not fixed here): seed-over-real-entries duplicates
+(skip days with an existing entry), stale JSON import overwriting newer
+entries (compare updatedAt), dedupe discarding the older text (merge
+it), the speech `stop()` 2s delayed task killing a new recording, the
+non-recording transcript mirror wiping typed text, re-polish discarding
+stored hand-picks, tag insight ignoring the Trends range (themeWindow's
+30-day cutoff), the in-memory `try!` fallback, import security-scoped
+URL handling, and the Dynamic Type pass.
+
 ## What we refuse
 
 - Streaks, scores, coaching copy, or anything that turns a journal

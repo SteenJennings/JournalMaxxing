@@ -257,6 +257,9 @@ struct TodayView: View {
                         }
                     }
                 }.padding()
+                // Clear the floating tab bar: the scrapbook preview and
+                // Edit buttons must not sit underneath it.
+                .padding(.bottom, 80)
             }
             // The keyboard used to cover Polish + Save while editing
             // (BACKLOG item 9): dismiss it interactively, and always
@@ -470,32 +473,69 @@ struct TodayView: View {
     // MARK: - Polish & save
 
     func polishAndSave() async {
-        // Snapshot the day and the text up front: the old code read live
-        // state after the await, so tapping another day mid-polish saved
-        // Day A's text onto Day B and Day A was never saved at all.
+        // Snapshot the day, the text, the hand-picks, and the photo
+        // pool up front: the old code read live state after the await,
+        // so tapping another day mid-polish saved Day A's text onto
+        // Day B, discarded hand-picks, and ranked the wrong day's
+        // photos. The pool snapshot matters because rankedSuggest
+        // reads the live pool by default.
         let day = selectedDate
         let text = transcript
+        let handPicks = mediaOverride
+        let pool = photoService.todaysAssets
         isPolishing = true
         savedMessage = nil
         let result = await summarizer.polishFull(transcript: text)
-        // Rank against what was said AND the polish — the polish
-        // paraphrases, and concrete nouns ("pool") can be lost between
-        // dictation and ranking.
-        let ranked = await photoService.rankedSuggest(for: "\(text) \(result.polished)")
-        var picks = ranked.isEmpty ? photoService.suggest(for: result.polished) : ranked
-        if let mediaOverride { picks = mediaOverride }
-
-        saveEntry(day: day, text: text, result: result, assets: picks)
+        // SAVE FIRST, then rank. The old order awaited ranking before
+        // any persistence, so a crash or stall in the ranking pipeline
+        // (the Appetize repro: the app dies whenever the day has a
+        // photo to rank) lost the entry entirely — polished text, tags,
+        // mood, and picks all gone. Now the entry is durable with
+        // fallback picks before ranking ever runs; ranking only
+        // upgrades the photos, and a ranking failure can never lose
+        // the entry.
+        let fallbackPicks = handPicks ?? photoService.suggest(for: result.polished, assets: pool)
+        saveEntry(day: day, text: text, result: result, assets: fallbackPicks)
+        // Hand-picks are final — no ranking to run. Otherwise rank the
+        // snapshotted pool with a timeout; on timeout or empty ranking
+        // the fallback picks above stand.
+        var finalPicks = fallbackPicks
+        if handPicks == nil {
+            let ranked = await rankedWithTimeout(for: "\(text) \(result.polished)", assets: pool)
+            if !ranked.isEmpty {
+                saveEntry(day: day, text: text, result: result, assets: ranked)
+                finalPicks = ranked
+            }
+        }
         if Calendar.current.isDate(day, inSameDayAs: selectedDate) {
             polished = result.polished
             tags = result.tags
             mood = result.mood
             entryLinks = LinkExtractor.extract(from: text)
-            suggestedAssets = picks
+            suggestedAssets = finalPicks
         } else {
             Log.event("Save", "polish finished after a day change - saved to \(day.formatted(date: .abbreviated, time: .omitted)), left the new day's page alone")
         }
         isPolishing = false
+    }
+
+    /// Ranking with a timeout: the first of (ranking, 30s sleep) wins.
+    /// A stalled thumbnail/Vision fetch used to hang Polish + Save
+    /// forever with the button disabled; now it falls back to the
+    /// already-saved fallback picks.
+    private func rankedWithTimeout(for transcript: String, assets: [PHAsset], timeout: Duration = .seconds(30)) async -> [PHAsset] {
+        await withTaskGroup(of: [PHAsset].self) { group in
+            group.addTask { await self.photoService.rankedSuggest(for: transcript, assets: assets) }
+            group.addTask {
+                try? await Task.sleep(for: timeout)
+                return []
+            }
+            for await result in group {
+                group.cancelAll()
+                return result
+            }
+            return []
+        }
     }
 
     /// One entry per calendar day (the snapshotted day): re-polishing a day

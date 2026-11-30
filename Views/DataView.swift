@@ -92,7 +92,7 @@ struct DataView: View {
                     }
 
                     DataSection("Sample journal") {
-                        Text("Load a week of sample entries with photos, so you can see the scrapbook, Journal feed, Year, and Trends with real content. The sample entries are tracked separately — clearing them never touches your real entries.")
+                        Text("Load five months of sample entries with photos (July to today), so you can see the scrapbook, Journal feed, Year, and Trends with real content. The sample entries are tracked separately — clearing them never touches your real entries.")
                             .font(.caption).foregroundStyle(.secondary)
                         Button(sampleSeeded ? "Sample journal loaded" : "Load sample journal") {
                             isSeeding = true
@@ -147,6 +147,9 @@ struct DataView: View {
                     }
                 }
                 .padding()
+                // Clear the floating tab bar: the Diagnostics log
+                // buttons must not sit underneath it.
+                .padding(.bottom, 80)
             }
             .background(Theme.paper)
             .navigationTitle("Data")

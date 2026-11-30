@@ -139,9 +139,11 @@ class PhotoService: NSObject, ObservableObject, PHPhotoLibraryChangeObserver {
     }
 
     /// Fast fallback: no analysis, first few assets. Used while ranked
-    /// suggestions are still computing.
-    func suggest(for transcript: String) -> [PHAsset] {
-        Array(todaysAssets.prefix(5))
+    /// suggestions are still computing, and as the save-first picks
+    /// (see TodayView.polishAndSave). `assets` defaults to the live
+    /// day pool; pass an explicit list to rank a snapshot.
+    func suggest(for transcript: String, assets: [PHAsset]? = nil) -> [PHAsset] {
+        Array((assets ?? todaysAssets).prefix(5))
     }
 
     /// The ranking candidate pool: at most `cap` candidates, stride-
@@ -165,19 +167,22 @@ class PhotoService: NSObject, ObservableObject, PHPhotoLibraryChangeObserver {
     /// Ranked suggestions: thumbnail each candidate (capped, for battery),
     /// extract Vision features, score against the transcript with PhotoRanker.
     /// Analyzes in parallel (4 at a time) with an in-memory feature cache,
-    /// and respects task cancellation.
-    func rankedSuggest(for transcript: String, limit: Int = 5) async -> [PHAsset] {
-        let all = todaysAssets.map {
+    /// and respects task cancellation. `assets` defaults to the live day
+    /// pool; pass an explicit list to rank a snapshot (see
+    /// TodayView.polishAndSave — the pool must not change mid-polish).
+    func rankedSuggest(for transcript: String, limit: Int = 5, assets: [PHAsset]? = nil) async -> [PHAsset] {
+        let pool = assets ?? todaysAssets
+        let all = pool.map {
             RankCandidate(localIdentifier: $0.localIdentifier,
                           isFavorite: $0.isFavorite,
                           isVideo: $0.mediaType == .video,
                           asset: $0)
         }
         let candidates = Self.sampledCandidates(from: all)
-        Log.event("Photos", "rankedSuggest: \(candidates.count) candidates from \(todaysAssets.count) assets")
+        Log.event("Photos", "rankedSuggest: \(candidates.count) candidates from \(pool.count) assets")
         guard !candidates.isEmpty else { Log.event("Photos", "rankedSuggest: NO candidates (empty day or no permission)"); return [] }
         let picked = await rankedSuggest(candidates: candidates, transcript: transcript, limit: limit)
-        if picked.isEmpty { Log.event("Photos", "rankedSuggest: 0 scored, using prefix fallback"); return suggest(for: transcript) }
+        if picked.isEmpty { Log.event("Photos", "rankedSuggest: 0 scored, using prefix fallback"); return suggest(for: transcript, assets: pool) }
         Log.event("Photos", "rankedSuggest: two-pool picked \(picked.count) of \(candidates.count) candidates")
         return picked.compactMap(\.asset)
     }

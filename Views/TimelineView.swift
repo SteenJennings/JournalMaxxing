@@ -54,6 +54,9 @@ struct TimelineView: View {
                         }
                     }
                 }.padding()
+                // Clear the floating tab bar: the last month must not
+                // sit underneath it.
+                .padding(.bottom, 80)
             }
             .background(Theme.paper)
             .navigationTitle("Year")
@@ -72,6 +75,11 @@ struct YearCard: View {
             ZStack(alignment: .topTrailing) {
                 TimelineThumbnail(localId: entry.highlightLocalId ?? entry.mediaLocalIds.first)
                     .frame(height: 110)
+                    // A portrait photo renders taller than the 110pt
+                    // frame (scaledToFill) and would cover the date
+                    // and preview below it — the same overflow the
+                    // Memory Lane card had. Clip it to the frame.
+                    .clipped()
                 if entry.isFavorite {
                     Image(systemName: "star.fill")
                         .font(.caption2)
@@ -147,6 +155,7 @@ struct TrendsView: View {
     @State var isLoadingSummary = false
     @State var weeklyDigest: WeeklyDigest?
     @State var isLoadingWeekly = false
+    @State var digestGeneration = 0
     @State var range: TrendRange = .all
     @State var customStart = Calendar.current.date(byAdding: .month, value: -1, to: Date()) ?? Date()
     @State var customEnd = Date()
@@ -250,7 +259,12 @@ struct TrendsView: View {
                                         // tag insight in place: FM prose
                                         // when available, the deterministic
                                         // trendSummary template as fallback.
+                                        // Only apply if the user hasn't
+                                        // tapped a different tag since —
+                                        // otherwise the slower (older-tag)
+                                        // call lands under the wrong kicker.
                                         let theme = await weeklySummaryService.themeSummary(entries: rangedEntries, tag: tag)
+                                        guard selectedTag == tag else { return }
                                         summary = theme.text
                                         isLoadingSummary = false
                                     }
@@ -323,16 +337,20 @@ struct TrendsView: View {
         }
     }
 
-    /// Loads (or reuses the cached) digest for the selected range. The
-    /// digest window is capped at the most recent 30 entries so the
-    /// model prompt stays bounded even for "All" over five months.
+    /// Loads (or reuses the cached) digest for the selected range.
     /// The service caches by content hash, so re-opens with unchanged
-    /// entries do no model work.
+    /// entries do no model work. The full range is passed (not a
+    /// capped window): the facts must describe the range the page
+    /// shows, and the model prompt is already budgeted by `dayLines`.
+    /// A generation counter keeps a stale load from landing under a
+    /// newer range's title when the user switches ranges mid-load.
     private func loadDigest() async {
-        guard !isLoadingWeekly else { return }
+        digestGeneration += 1
+        let gen = digestGeneration
         isLoadingWeekly = true
-        let window = Array(rangedEntries.sorted { $0.date > $1.date }.prefix(30))
-        weeklyDigest = await weeklySummaryService.periodSummary(entries: window)
+        let digest = await weeklySummaryService.periodSummary(entries: rangedEntries)
+        guard gen == digestGeneration else { return }
+        weeklyDigest = digest
         isLoadingWeekly = false
     }
 }
@@ -367,6 +385,9 @@ struct EntryDetailView: View {
                     .font(.caption2).foregroundStyle(.secondary)
             }
             .padding()
+            // Clear the floating tab bar: the "Last edited" line must
+            // not sit underneath it.
+            .padding(.bottom, 80)
         }
         .background(Theme.paper)
         .navigationTitle(entry.date.formatted(date: .abbreviated, time: .omitted))
