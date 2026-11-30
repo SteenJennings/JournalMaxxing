@@ -104,6 +104,16 @@ should be editable after the AI drafts it, not just approvable.
   "Dinner at Duke's restaurant" under it, so a specific moment gets
   its own photo + line instead of being buried in the paragraph.
 
+### 12. Day media surface + quick post-save photo add (parked 2026-11-30)
+Steen: "just some more ideas." The entry flow starts with text —
+dictate/write first — then photos pre-populate around it. But also
+surface the day's media explicitly: "these are the photos and videos
+from the day," so you can scan what happened and not forget anything
+from your day. The app may pre-select its suggested photos, but the
+user can change them. And after the post goes out, there should be a
+fast way to go back in and grab a photo into it — post-save editing
+should be one tap, not a re-do of the entry.
+
 ## Pre-field-test fix (done in the taste pass, 2026-11-23)
 
 ### 9. Keyboard covering Polish + Save — DONE
