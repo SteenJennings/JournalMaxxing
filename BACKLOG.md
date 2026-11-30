@@ -64,6 +64,46 @@ The scrapbook preview appears after Polish + Save; ranked picks could
 shape up live as you write, so you're composing the page rather than
 approving it after the fact.
 
+## P1 — Prove the transcription, widen the photo pool (parked 2026-11-30)
+
+### 9. WhisperKit transcription test + swap
+Steen's concern: Apple's speech-to-text as he knows it from iMessage
+is terrible, and that's the weak link — Foundation Models polish is
+only as good as the transcript it gets. Note the app does NOT use
+iMessage dictation; it uses the iOS 26 Speech framework
+(SpeechAnalyzer/SpeechTranscriber, on-device), which is a different,
+more capable path. But the test decides, not the claim. On-device
+test: dictate real entries and judge whether the transcript is clean
+enough for polish to work with. If it's not, swap in WhisperKit (the
+open-source on-device voice model, the Wispr Flow competitor) as the
+transcriber — the Summarizer's backend seam is built for exactly this
+kind of swap. NOT a priority until on-device testing works; definitely
+a thing after that.
+
+### 10. Week-fallback photo pool
+Today the ranking pool is the day's photos only — a day with no
+photos gets no photos. Widen the search: if the day has no photos,
+pull from the week (same day-window query, expanded). Steen trusts
+Apple's Vision/search here; the change is just the query window,
+not the model. Also lets a quiet day borrow a good photo from nearby.
+
+## P2 — Make the page yours, continued (parked 2026-11-30)
+
+### 11. Scrapbook customization
+Steen's words: "park these ideas for later." All one theme — the page
+should be editable after the AI drafts it, not just approvable.
+- Add a photo manually to a scrapbook section (paste/drop a photo in),
+  resize it, add a sub-caption that isn't necessarily tied to the exact
+  text under it.
+- Text-only post: a day with no photos is fine, no forced media.
+- Formatting: bullet points, emojis, character in the text instead of
+  one giant wall-of-text paragraph. The polished text should be
+  shapable, not just a 10-sentence block.
+- The "Dinner at Duke's" footer: a line at the bottom of the entry
+  tied to a photo — e.g. the entry ends with a photo and the caption
+  "Dinner at Duke's restaurant" under it, so a specific moment gets
+  its own photo + line instead of being buried in the paragraph.
+
 ## Pre-field-test fix (done in the taste pass, 2026-11-23)
 
 ### 9. Keyboard covering Polish + Save — DONE
