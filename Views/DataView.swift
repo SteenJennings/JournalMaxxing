@@ -21,6 +21,10 @@ struct DataView: View {
     @State private var sampleMessage: String?
     @State private var isSeeding = false
     @State private var sampleSeeded = SampleJournal.isSeeded
+    @State private var isRawSeed = false
+    @State private var isClassifying = false
+    @State private var classifyMessage: String?
+    @StateObject private var summarizer = Summarizer()
     @ObservedObject private var diagnostics = DiagnosticsLog.shared
 
     var body: some View {
@@ -102,6 +106,7 @@ struct DataView: View {
                                     let count = try await SampleJournal.seed(into: modelContext)
                                     sampleMessage = "Loaded \(count) sample entries."
                                     sampleSeeded = true
+                                    isRawSeed = false
                                 } catch {
                                     sampleMessage = "Could not load the sample journal: \(error.localizedDescription)"
                                 }
@@ -110,11 +115,55 @@ struct DataView: View {
                         }
                         .buttonStyle(.bordered).tint(Theme.ink)
                         .disabled(isSeeding || sampleSeeded)
+                        Button("Load raw journal (untagged)") {
+                            isSeeding = true
+                            sampleMessage = nil
+                            classifyMessage = nil
+                            Task {
+                                do {
+                                    let count = try await SampleJournal.seedRaw(into: modelContext)
+                                    sampleMessage = "Loaded \(count) raw entries — no tags, no polished text, just the spoken transcripts. Classify them below to watch the on-device model do the work."
+                                    sampleSeeded = true
+                                    isRawSeed = true
+                                } catch {
+                                    sampleMessage = "Could not load the raw journal: \(error.localizedDescription)"
+                                }
+                                isSeeding = false
+                            }
+                        }
+                        .buttonStyle(.bordered).tint(Theme.ink)
+                        .disabled(isSeeding || sampleSeeded)
+                        if sampleSeeded && isRawSeed {
+                            Text("Runs the same polish pipeline live polish uses over every untagged entry — Foundation Models first, local rules fallback — and writes back polished text, tags, and mood. Takes a few minutes for five months; the count tells you how many entries the model actually ran on.")
+                                .font(.caption).foregroundStyle(.secondary)
+                            Button(isClassifying ? "Classifying…" : "Classify with on-device AI") {
+                                isClassifying = true
+                                classifyMessage = nil
+                                Task {
+                                    let result = await BackfillClassifier.classifyUntagged(into: modelContext, summarizer: summarizer) { done, total in
+                                        classifyMessage = "Classified \(done) of \(total)…"
+                                    }
+                                    if result.classified == 0 {
+                                        classifyMessage = "No untagged entries to classify."
+                                    } else {
+                                        classifyMessage = "Classified \(result.classified) entries — \(result.foundationModels) with Foundation Models, \(result.fallback) with local rules. Check Trends: the tags and digest are now the model's work, not hand-written."
+                                    }
+                                    isClassifying = false
+                                }
+                            }
+                            .buttonStyle(.bordered).tint(Theme.ink)
+                            .disabled(isClassifying)
+                        }
+                        if let classifyMessage {
+                            Text(classifyMessage).font(.caption).foregroundStyle(.secondary)
+                        }
                         if sampleSeeded {
                             Button("Clear sample journal", role: .destructive) {
                                 let removed = SampleJournal.clearSeeded(into: modelContext)
                                 sampleMessage = "Cleared \(removed) sample entr\(removed == 1 ? "y" : "ies")."
                                 sampleSeeded = false
+                                isRawSeed = false
+                                classifyMessage = nil
                             }
                             .buttonStyle(.bordered)
                         }

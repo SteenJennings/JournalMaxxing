@@ -207,3 +207,13 @@ URL handling, and the Dynamic Type pass.
   layout, not a heavier effect.
 - Invented narrative prose in stories (see DISCOVERY.md): the agent
   curates and labels; the words stay Steen's.
+
+## Raw seed + backfill classification (2026-11-30)
+
+Steen's question, answered honestly: the tagged seed's tags are hand-written, and Appetize never runs Foundation Models, so no screenshot so far shows the AI categorizing anything. The test for that is a backfill flow, not more mock data.
+
+- `SampleJournal.seedRaw` writes the same five months with only the raw spoken transcript (messy dictation — filler, run-ons), the day's photos, and the favorite flag. Polished text, tags, and mood are left empty. Templates now carry a `raw` spoken version alongside `polished`.
+- `BackfillClassifier.classifyUntagged` fetches every entry with an empty polished text and a non-empty raw transcript, runs the exact `polishFull` pipeline live polish uses (Foundation Models first, local rules fallback), and writes back polished text, tags, and mood. Saves every 10 entries; reports per-entry progress and a final count split by backend ("96 with Foundation Models, 0 with local rules").
+- Data tab → Sample journal: "Load raw journal (untagged)" then "Classify with on-device AI". The classifier covers all untagged entries, not just seeded ones, so it also backfills imported raw entries. Takes a few minutes for five months.
+- The honest check after classifying: compare the model's tags against what each entry actually says, and watch Trends — the chart, pills, and digest are now the model's work, not hand-written. Wrong or generic tags are a polish-prompt finding, not a chart finding.
+- Appetize caveat: the flow runs there too, but only the local-rules fallback, so an Appetize classify proves the mechanics, not the model's judgment. The real test is on device.

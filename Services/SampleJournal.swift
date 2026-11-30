@@ -54,8 +54,13 @@ enum SampleJournal {
     /// Throws if Photos access is denied, a bundled photo is missing, or
     /// a photo can't be saved. Safe to call twice: if a seed already
     /// exists, it clears it first so the journal never duplicates.
+    /// - Parameter raw: when true, writes only the raw transcript (plus
+    ///   the day's photos and favorite flag) and leaves polished text,
+    ///   tags, and mood empty — the input for `BackfillClassifier`, so
+    ///   the on-device model can be tested on realistic dictation
+    ///   instead of hand-written tags.
     @MainActor
-    static func seed(into context: ModelContext) async throws -> Int {
+    static func seed(into context: ModelContext, raw: Bool = false) async throws -> Int {
         if isSeeded { _ = clearSeeded(into: context) }
 
         // The seed writes photos to the library, so it needs add-only
@@ -84,9 +89,14 @@ enum SampleJournal {
         var ids: [UUID] = []
         for spec in specs {
             let entry = DayEntry(date: spec.date, rawTranscript: spec.raw)
-            entry.polishedText = spec.polished
-            entry.mood = spec.mood
-            entry.projectTags = spec.tags
+            // Raw mode writes only the transcript, photos, and favorite —
+            // polished text, tags, and mood are what the classifier fills
+            // in. Tagged mode fills them from the hand-written template.
+            if !raw {
+                entry.polishedText = spec.polished
+                entry.mood = spec.mood
+                entry.projectTags = spec.tags
+            }
             entry.mediaLocalIds = spec.media
             entry.highlightLocalId = spec.media.first
             entry.isFavorite = spec.favorite
@@ -97,8 +107,16 @@ enum SampleJournal {
         }
         try context.save()
         storeSeededIDs(ids)
-        Log.event("SampleJournal", "seeded \(ids.count) entries")
+        Log.event("SampleJournal", "seeded \(ids.count) entries (raw: \(raw))")
         return ids.count
+    }
+
+    /// Loads the raw (untagged) sample journal: realistic spoken
+    /// transcripts with no polished text, tags, or mood. Pair it with
+    /// `BackfillClassifier` to watch the on-device model classify them.
+    @MainActor
+    static func seedRaw(into context: ModelContext) async throws -> Int {
+        try await seed(into: context, raw: true)
     }
 
     /// Deletes exactly the seeded entries. Returns how many were removed.
@@ -189,7 +207,7 @@ enum SampleJournal {
                 }
                 specs.append(Spec(
                     date: noon(on: day),
-                    raw: template.polished,
+                    raw: template.raw,
                     polished: template.polished,
                     mood: template.mood,
                     tags: template.tags,
@@ -206,34 +224,38 @@ enum SampleJournal {
     /// The mock week: realistic daily-life entries with recurring tags
     /// (dog, gym, run, food, cooking, walk, coffee, reading) so counts
     /// build up over five months instead of every tag sitting at one.
-    private static let templates: [(polished: String, mood: String, tags: [String])] = [
-        ("Morning at the park with the dog, who was all over the place chasing everything. A good way to start the day before it filled up.", "calm", ["dog", "park"]),
-        ("Brunch at the cafe — eggs, avocado, black coffee — sitting outside for a while. A slow morning and good food.", "easy", ["brunch", "food"]),
-        ("Up to the ridge at sunset, the sky going pink and orange over the city below. Quiet — just me and the dog.", "quiet", ["sunset", "walk"]),
-        ("First day on the mountain. Fresh powder, cold air, legs burning by the last run — worth every bit of it.", "alive", ["skiing", "mountain"]),
-        ("Coffee and the notebook this morning. Wrote for a bit — thoughts scattered, but getting them down helped.", "focused", ["writing", "morning"]),
-        ("Gym after work — leg day, and the knees felt okay today. A quiet evening after, and an early night.", "steady", ["gym", "work"]),
-        ("A slow day. Read for a while, took a short walk. Nothing much happened, and that was kind of the point.", "slow", ["reading", "rest"]),
-        ("Ran along the water this morning, cool air, legs felt light for once. Coffee after, then a proper breakfast.", "energized", ["run", "morning"]),
-        ("Cooked dinner tonight — pasta, garlic, tomatoes, a glass of wine. Simple and exactly right.", "content", ["cooking", "food"]),
-        ("Long day at work, deadline pressure, stayed late. Tired but the thing shipped.", "tired", ["work", "late"]),
-        ("Farmers market this morning — tomatoes, peaches, flowers. Came home and made a big salad.", "easy", ["food", "market"]),
-        ("Dinner with friends, laughed a lot, stayed too late. Needed that.", "warm", ["friends", "food"]),
-        ("Rainy day, stayed in. Read most of the afternoon, made tea, did nothing in particular.", "cozy", ["reading", "rain"]),
-        ("Hiked with the dog, up through the trees to the lookout. Legs tired, head clear.", "alive", ["hiking", "dog"]),
-        ("Stretched properly this morning for once — hips, hamstrings, calves. Everything feels looser.", "loose", ["stretch", "morning"]),
-        ("Bike ride after work, down to the water and back. Wind in my face, easy pace.", "free", ["bike", "morning"]),
-        ("Movie night, couch, blanket, something dumb and fun. Didn't think about work once.", "relaxed", ["movie", "rest"]),
-        ("Called Mom, caught up for an hour. She's doing well, the house stuff is moving along.", "warm", ["family", "call"]),
-        ("Sunday meal prep — roasted a tray of vegetables, made rice, portioned it all out. Week sorted.", "steady", ["cooking", "food"]),
-        ("Walked the beach at low tide, dog chasing the waves. Cold and bright and good.", "calm", ["walk", "beach"]),
-        ("Tried a new recipe — the sauce actually worked on the first try. Small win.", "proud", ["cooking", "food"]),
-        ("Long run today, further than last week. Slow and steady, no knee complaints.", "strong", ["run", "fitness"]),
-        ("Worked from the coffee shop, got through the backlog. Two coffees, one pastry, zero meetings.", "focused", ["work", "coffee"]),
-        ("Evening walk after dinner, streets quiet, lights coming on. Cleared my head.", "quiet", ["walk", "evening"]),
-        ("Bought flowers at the market — sunflowers, bright yellow. They make the kitchen feel different.", "bright", ["market", "flowers"]),
-        ("Game night with friends, cards and snacks, lost badly and didn't care.", "fun", ["friends", "games"]),
-        ("Early gym, in and out before the day started. Felt disciplined for once.", "disciplined", ["gym", "morning"]),
-        ("Drove out to watch the sunset, parked and just sat there for a while. Peaceful.", "peaceful", ["sunset", "drive"]),
+    /// Each template has a `raw` spoken version — the messy dictation
+    /// the user would actually say, filler and all — and a `polished`
+    /// clean version. The raw seed uses only `raw`; the classifier is
+    /// what turns it into polished text, tags, and mood.
+    private static let templates: [(raw: String, polished: String, mood: String, tags: [String])] = [
+        ("okay so this morning took the dog to the park and he was just all over the place chasing everything, like literally everything, but it was a good way to start the day before it got busy", "Morning at the park with the dog, who was all over the place chasing everything. A good way to start the day before it filled up.", "calm", ["dog", "park"]),
+        ("brunch at the cafe, eggs and avocado and black coffee, sat outside for a while, slow morning, good food", "Brunch at the cafe — eggs, avocado, black coffee — sitting outside for a while. A slow morning and good food.", "easy", ["brunch", "food"]),
+        ("went up to the ridge for sunset, the sky was going all pink and orange over the city, it was really quiet, just me and the dog", "Up to the ridge at sunset, the sky going pink and orange over the city below. Quiet — just me and the dog.", "quiet", ["sunset", "walk"]),
+        ("first day on the mountain today, fresh powder, cold air, legs were burning by the last run but honestly worth it", "First day on the mountain. Fresh powder, cold air, legs burning by the last run — worth every bit of it.", "alive", ["skiing", "mountain"]),
+        ("coffee and the notebook this morning, wrote for a bit, thoughts were kind of scattered but getting them down helped", "Coffee and the notebook this morning. Wrote for a bit — thoughts scattered, but getting them down helped.", "focused", ["writing", "morning"]),
+        ("gym after work, leg day, knees felt okay today which is good, quiet evening after, early night", "Gym after work — leg day, and the knees felt okay today. A quiet evening after, and an early night.", "steady", ["gym", "work"]),
+        ("slow day today, read for a while, took a short walk, nothing much really happened and that was kind of the point", "A slow day. Read for a while, took a short walk. Nothing much happened, and that was kind of the point.", "slow", ["reading", "rest"]),
+        ("ran along the water this morning, cool air, legs felt light for once, coffee after and then a proper breakfast", "Ran along the water this morning, cool air, legs felt light for once. Coffee after, then a proper breakfast.", "energized", ["run", "morning"]),
+        ("cooked dinner tonight, pasta garlic tomatoes glass of wine, simple and exactly right", "Cooked dinner tonight — pasta, garlic, tomatoes, a glass of wine. Simple and exactly right.", "content", ["cooking", "food"]),
+        ("long day at work, deadline pressure, stayed late, tired but the thing shipped so", "Long day at work, deadline pressure, stayed late. Tired but the thing shipped.", "tired", ["work", "late"]),
+        ("farmers market this morning, tomatoes peaches flowers, came home and made a big salad", "Farmers market this morning — tomatoes, peaches, flowers. Came home and made a big salad.", "easy", ["food", "market"]),
+        ("dinner with friends, laughed a lot, stayed too late, needed that", "Dinner with friends, laughed a lot, stayed too late. Needed that.", "warm", ["friends", "food"]),
+        ("rainy day stayed in, read most of the afternoon, made tea, didn't do much of anything", "Rainy day, stayed in. Read most of the afternoon, made tea, did nothing in particular.", "cozy", ["reading", "rain"]),
+        ("hiked with the dog, up through the trees to the lookout, legs tired, head clear", "Hiked with the dog, up through the trees to the lookout. Legs tired, head clear.", "alive", ["hiking", "dog"]),
+        ("stretched properly this morning for once, hips hamstrings calves, everything feels looser", "Stretched properly this morning for once — hips, hamstrings, calves. Everything feels looser.", "loose", ["stretch", "morning"]),
+        ("bike ride after work, down to the water and back, wind in my face, easy pace", "Bike ride after work, down to the water and back. Wind in my face, easy pace.", "free", ["bike", "morning"]),
+        ("movie night, couch blanket, something dumb and fun, didn't think about work once", "Movie night, couch, blanket, something dumb and fun. Didn't think about work once.", "relaxed", ["movie", "rest"]),
+        ("called mom, caught up for like an hour, she's doing well, the house stuff is moving along", "Called Mom, caught up for an hour. She's doing well, the house stuff is moving along.", "warm", ["family", "call"]),
+        ("sunday meal prep, roasted a tray of vegetables, made rice, portioned it all out, week is sorted", "Sunday meal prep — roasted a tray of vegetables, made rice, portioned it all out. Week sorted.", "steady", ["cooking", "food"]),
+        ("walked the beach at low tide, dog chasing the waves, cold and bright and good", "Walked the beach at low tide, dog chasing the waves. Cold and bright and good.", "calm", ["walk", "beach"]),
+        ("tried a new recipe, the sauce actually worked on the first try, small win", "Tried a new recipe — the sauce actually worked on the first try. Small win.", "proud", ["cooking", "food"]),
+        ("long run today, further than last week, slow and steady, no knee complaints", "Long run today, further than last week. Slow and steady, no knee complaints.", "strong", ["run", "fitness"]),
+        ("worked from the coffee shop, got through the backlog, two coffees one pastry zero meetings", "Worked from the coffee shop, got through the backlog. Two coffees, one pastry, zero meetings.", "focused", ["work", "coffee"]),
+        ("evening walk after dinner, streets quiet, lights coming on, cleared my head", "Evening walk after dinner, streets quiet, lights coming on. Cleared my head.", "quiet", ["walk", "evening"]),
+        ("bought flowers at the market, sunflowers, bright yellow, they make the kitchen feel different", "Bought flowers at the market — sunflowers, bright yellow. They make the kitchen feel different.", "bright", ["market", "flowers"]),
+        ("game night with friends, cards and snacks, lost badly and didn't care", "Game night with friends, cards and snacks, lost badly and didn't care.", "fun", ["friends", "games"]),
+        ("early gym, in and out before the day started, felt disciplined for once", "Early gym, in and out before the day started. Felt disciplined for once.", "disciplined", ["gym", "morning"]),
+        ("drove out to watch the sunset, parked and just sat there for a while, peaceful", "Drove out to watch the sunset, parked and just sat there for a while. Peaceful.", "peaceful", ["sunset", "drive"]),
     ]
 }
