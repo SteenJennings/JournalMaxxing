@@ -131,7 +131,10 @@ final class SummarizerTests: XCTestCase {
     func testCleanupDictationEmptyReturnsEmpty() async {
         let s = Summarizer()
         s.backend = .localRules
-        XCTAssertEqual(await s.cleanupDictation("   "), "")
+        // `await` inside XCTAssertEqual's autoclosure does not compile —
+        // await into a local first, like testPolishNotEmpty does.
+        let cleaned = await s.cleanupDictation("   ")
+        XCTAssertEqual(cleaned, "")
     }
 
     func testChunkTranscriptSplitsLongText() {
