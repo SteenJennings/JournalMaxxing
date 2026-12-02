@@ -416,17 +416,35 @@ day-scoped photo fetch and the Vision ranking already exist, so a
 picked moment plugs into the same pipeline — the suggestion supplies
 the starting material, Dayline still does the polish and the ranking.
 
+**Correction (2026-12-02): the entitlement is real, and the original
+wording above was wrong.** The first version of this section said the
+API is "a public framework with no special entitlement documented."
+That is false. Apple's own Journaling Suggestions documentation
+states the `com.apple.developer.journal.allow` entitlement is
+required, and "the suggestions picker fails to present without it"
+— added by enabling the Journaling Suggestions capability in Xcode.
+Whether that entitlement works under free Personal Team signing is
+unresolved from public docs: one independent entitlement reference
+lists `com.apple.developer.journal.allow` as "Restricted" (no public
+request form; via an Apple representative, a partner program, or a
+DTS incident), while Apple's docs describe enabling it in Xcode as
+a normal capability and real third-party apps (e.g. Zoho Notebook)
+ship with it. Apple's supported-capabilities table does not resolve
+it in text form.
+
 What it would take: **new capability, medium scope.** Add the
 JournalingSuggestions framework, present its picker, handle the
-returned moment (attachments + prompt). Verify first that the API
-works under free Personal Team signing — it is a public framework
-with no special entitlement documented, but that is a compile-time
-check, not an assumption. Privacy note: the app only receives a
-moment after the user picks it, so nothing about his day leaks to
-Dayline before he chooses. If the API does not work under free
-provisioning, fall back to the BACKLOG 15 plan (a Dayline-built
-moment card from the day's own photos + a prompt question) — same
-screen, weaker grouping.
+returned moment (attachments + prompt). **Before building anything,
+run the 2-minute test on Steen's Mac:** Dayline target → Signing &
+Capabilities → + Capability → Journaling Suggestions, with his
+Personal Team selected. If Xcode provisions it, the API is viable
+and this stays recommendation #1. If Xcode refuses it
+("entitlement not allowed" / not available to this team), the API is
+blocked under free signing and the fallback is the BACKLOG 15 plan
+(a Dayline-built moment card from the day's own photos + a prompt
+question) — same screen, weaker grouping. Privacy note: the app only
+receives a moment after the user picks it, so nothing about his day
+leaks to Dayline before he chooses.
 
 ### 2. Entry titles + lighter Journal feed rows — NEW (21)
 
@@ -592,6 +610,61 @@ work, not the rendering.
   would go. The neutral counts in item 7 are the line: describe,
   never judge.
 
+## (e) The memory perspective — reconstruction vs retrieval (2026-12-02)
+
+Steen (2026-12-02): "from a memory perspective this Apple Journal
+is actually really strong." He is right — and it is worth being
+precise about *which* memory job Apple is strong at, because that is
+the question the Dayline-vs-Apple decision turns on.
+
+Apple's memory strength is **reconstruction**. It remembers what
+happened — the photos, the places, the workout, the song — groups
+them into moments, and hands them back as prompts before you write.
+That is the "unwritten memories" job (DISCOVERY.md's term for days
+with photos but no entry), done with data Dayline does not even
+collect: workouts and routes, music and podcasts, contacts, significant
+locations. The Places map and the calendar are the same strength from
+different angles: spatial memory and temporal memory. Search is
+retrieval of what you already wrote. Audio + transcription is a
+verbatim record. All of it is the phone reconstructing the day for
+you, so you never start from a blank page — or a blank memory.
+
+What Apple does **not** do is **retrieval and strengthening** — the
+half that makes a memory stick rather than just resurface once:
+
+- **No On This Day resurfacing.** Nothing brings a day back a year
+  later on its own. Dayline's Memory Lane already does this
+  (anniversary first, then shared tag, then favorite), and Apple has
+  no equivalent.
+- **No active recall.** Nothing quizzes you on a past day ("what did
+  you have for dinner last Tuesday?"), which is the testing effect —
+  recalling beats re-reading for retention. This is BACKLOG 14(a).
+- **No chaining.** Moments stay single entries; nothing links them
+  into a trip or a story. Trips are the flagship chain in
+  DISCOVERY.md step 5.
+- **No concept search.** No "show me all the gym days" — Apple
+  searches text and filters by type, not by what the day was about.
+  That is DISCOVERY.md step 2 (taxonomy-planned search).
+- **No entry format for recall.** Apple never asks "what do you want
+  to remember about today?" and never considers whether AI polish
+  weakens the generation effect (your own words stick better than
+  readymade text). That is BACKLOG 14(b).
+
+So the division of labor, if the Suggestions API turns out to be
+usable under free signing (see the correction in (d) item 1):
+**Apple does the reconstruction, Dayline does the remembering.**
+Apple hands Dayline the moment it reconstructed; Dayline keeps the
+voice, polishes it, ranks the photos, resurfaces it a year later,
+quizzes you on it, and chains it into trips. That is a better split
+than either app alone — and it is the sharpest statement of what
+Dayline is for: not a journal (Apple already has one), but the memory
+layer on top of one.
+
+If the API is blocked under free signing, the split still holds in
+weaker form: Dayline rebuilds the moment card itself from the day's
+photos (BACKLOG 15 fallback) and keeps everything else. The
+reconstruction gets thinner; the remembering stays the point.
+
 ## Sources
 
 - App Store — Journal: https://apps.apple.com/us/app/journal/id6447391597
@@ -638,3 +711,12 @@ work, not the rendering.
   https://geekchamp.com/how-to-use-all-the-new-features-in-journal-app-on-iphone/
 - eztoolset — How to Use Journal in iOS 18:
   https://eztoolset.com/how-to-use-journal-in-ios-18-complete-iphone-guide/
+- Apple Developer — Journaling Suggestions:
+  https://developer.apple.com/documentation/journalingsuggestions
+- Apple Developer — Presenting the suggestions picker and processing
+  a selection:
+  https://apple-docs.everest.mt/docs/journalingsuggestions/presenting-the-suggestions-picker-and-processing-a-selection/
+- Apple Developer — Supported capabilities (iOS):
+  https://developer.apple.com/help/account/reference/supported-capabilities-ios
+- John Haney — Apple Entitlements That Require Approval:
+  https://www.johnhaney.com/blog/apple-restricted-entitlements/
