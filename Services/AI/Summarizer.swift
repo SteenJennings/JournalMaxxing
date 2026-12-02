@@ -96,6 +96,83 @@ class Summarizer: ObservableObject {
         return PolishResult(polished: polished, tags: extractTags(transcript), mood: nil)
     }
 
+    /// Light cleanup for dictated text (Dictation / Quick capture,
+    /// BACKLOG 5). Unlike polishFull, this must NOT rewrite: it removes
+    /// filler words, fixes punctuation/capitalization, and keeps the
+    /// speaker's words and meaning intact. No tags, no mood, no
+    /// summarising. Returns the cleaned text; the backend used is in
+    /// `lastBackendUsed`, same as polishFull.
+    func cleanupDictation(_ transcript: String) async -> String {
+        let trimmed = transcript.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return "" }
+        if backend == .appleFoundation {
+            if trimmed.count > 8000, let chunked = await cleanupChunked(trimmed) {
+                lastBackendUsed = "FoundationModels (on-device, chunked)"
+                Log.event("Dictation", "cleanup backend=FoundationModels chunked")
+                return chunked
+            }
+            if let cleaned = await cleanupWithFoundationModels(trimmed) {
+                lastBackendUsed = "FoundationModels (on-device)"
+                Log.event("Dictation", "cleanup backend=FoundationModels")
+                return cleaned
+            }
+        }
+        lastBackendUsed = "Local rules (fallback)"
+        Log.event("Dictation", "cleanup backend=localRules FALLBACK (see earlier Dictation/FoundationModels lines for why)")
+        return Self.cleanupLocalRules(trimmed)
+    }
+
+    /// Long dictations clean in sentence-boundary chunks, same budget
+    /// as polishChunked; one chunk failing falls back to its own local
+    /// cleanup instead of losing the rest.
+    private func cleanupChunked(_ transcript: String) async -> String? {
+        let chunks = Self.chunkTranscript(transcript)
+        guard chunks.count > 1 else { return nil }
+        var parts: [String] = []
+        for chunk in chunks {
+            if let cleaned = await cleanupWithFoundationModels(chunk) {
+                parts.append(cleaned)
+            } else {
+                parts.append(Self.cleanupLocalRules(chunk))
+            }
+        }
+        return parts.joined(separator: " ")
+    }
+
+    /// Deterministic dictation cleanup: drop filler tokens, collapse
+    /// whitespace, fix spacing before punctuation, capitalise sentence
+    /// starts, ensure terminal punctuation. Deliberately conservative —
+    /// "like" is NOT dropped (too often a real word), and nothing is
+    /// reworded. Pure, so tests can pin it.
+    static func cleanupLocalRules(_ text: String) -> String {
+        let fillers: Set<String> = ["um", "uh", "umm", "uhh", "erm"]
+        let words = text
+            .components(separatedBy: .whitespacesAndNewlines)
+            .filter { !$0.isEmpty }
+            .filter { token in
+                let bare = token.trimmingCharacters(in: .punctuationCharacters).lowercased()
+                return !fillers.contains(bare)
+            }
+        guard !words.isEmpty else { return "" }
+        var joined = words.joined(separator: " ")
+        // No space before punctuation ("dinner ," -> "dinner,").
+        joined = joined.replacingOccurrences(of: " ([,.!?;:])", with: "$1", options: .regularExpression)
+        // Capitalise the first letter and the first letter after . ? !
+        var chars = Array(joined)
+        var capitalizeNext = true
+        for i in chars.indices {
+            if capitalizeNext, chars[i].isLetter {
+                chars[i] = Character(chars[i].uppercased())
+                capitalizeNext = false
+            } else if ".?!".contains(chars[i]) {
+                capitalizeNext = true
+            }
+        }
+        joined = String(chars)
+        if let last = joined.last, !".?!".contains(last) { joined += "." }
+        return joined
+    }
+
     /// Polish a long transcript in sentence-boundary chunks and stitch.
     /// One chunk failing must not lose the rest: it falls back to its
     /// own raw text plus keyword tags.
@@ -153,6 +230,56 @@ class Summarizer: ObservableObject {
         }
         flush()
         return chunks.isEmpty ? [text] : chunks
+    }
+
+    /// The cleanup pass: same model, opposite instruction to the
+    /// journal polish — preserve the wording, only remove fillers and
+    /// fix punctuation/capitalization. Returns the raw cleaned text
+    /// (no POLISHED:/TAGS: wrapper — there is nothing else to return).
+    private func cleanupWithFoundationModels(_ transcript: String) async -> String? {
+        #if canImport(FoundationModels)
+        guard SystemLanguageModel.default.availability == .available else {
+            Log.event("Dictation", "FoundationModels unavailable: \(String(describing: SystemLanguageModel.default.availability))")
+            return nil
+        }
+        do {
+            let session = LanguageModelSession(instructions: """
+                You clean up dictated text. Never invent or remove content.
+                """)
+            let prompt = """
+                Clean up this dictated text. Remove filler words (um, uh, like, you know, I mean). \
+                Fix punctuation and capitalization. Split run-on speech into sentences. \
+                Do NOT change the wording, do NOT add or remove content, do NOT summarize or rewrite it. \
+                Return only the cleaned text, nothing else.
+
+                Text: \(transcript)
+                """
+            // Same 30s guard as the journal polish: a call that never
+            // returns must not hang the dictation screen.
+            let content = try await withThrowingTaskGroup(of: String.self) { group in
+                group.addTask { try await session.respond(to: prompt).content }
+                group.addTask {
+                    try await Task.sleep(for: .seconds(30))
+                    throw PolishError.timeout
+                }
+                guard let first = try await group.next() else { throw PolishError.timeout }
+                group.cancelAll()
+                return first
+            }
+            let cleaned = content.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !cleaned.isEmpty else {
+                Log.event("Dictation", "FoundationModels cleanup returned empty - falling back")
+                return nil
+            }
+            return cleaned
+        } catch {
+            log.error("FoundationModels cleanup failed: \(error.localizedDescription, privacy: .public)")
+            Log.event("Dictation", "FoundationModels cleanup FAILED: \(error.localizedDescription)")
+            return nil
+        }
+        #else
+        return nil
+        #endif
     }
 
     private func polishWithFoundationModels(_ transcript: String) async -> PolishResult? {

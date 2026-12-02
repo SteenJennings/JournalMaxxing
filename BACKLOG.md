@@ -37,12 +37,37 @@ Transcripts over ~8000 chars are now polished in sentence-boundary
 chunks (~6000 chars each) and stitched; a chunk that fails falls back
 to its own raw text plus keyword tags instead of losing the rest.
 
-### 5. Quick capture
+### 5. Quick capture — PARTIAL (Build D shipped 2026-12-02, 8ee2553)
 Lock-screen / Home Screen widget or Action Button shortcut that starts
 recording immediately. The "one-second journal" idea lives or dies on
-how fast you can start talking. (Widgets/share extension were parked in
-Phase 2 — re-check free-provisioning signing for the extension when
-scoping this.)
+how fast you can start talking.
+
+SHIPPED (Build D, "the free on-device Wispr Flow" — see
+DICTATION_KEYBOARD_FEASIBILITY.md Architecture D): built INSIDE
+Dayline, not standalone — Dayline already had the transcription +
+polish pipeline and working free-Provisioning signing. A Dictate App
+Intent (AppIntents, main app target — NO extension target, NO new
+entitlement, so no free-provisioning extension-signing question)
+opens a dictation screen that auto-starts recording; the screen
+transcribes with SpeechAnalyzer, cleans up with a NEW light-cleanup
+polish mode (removes fillers, fixes punctuation — preserves the
+speaker's words, unlike the journal polish which rewrites with
+tags/mood), and auto-copies to the clipboard. The intent appears in
+Shortcuts automatically, so it can be assigned to the Action Button
+and run from anywhere. The in-app entry point is a "Dictate to
+clipboard" button on Today, routing through the same request the
+intent uses. There is no API to return to the previous app, so the
+screen tells him to use iOS's back link (‹ top left) and paste.
+Engine seam: TranscriptionEngine protocol — SpeechAnalyzer is v1,
+WhisperKit drops in later (item 9). Deliberately clunky, per Steen:
+the power of Wispr Flow without limits or a subscription.
+
+STILL PARKED: Widget Extension / Lock Screen control — needs a
+separate extension target and the free-provisioning extension-signing
+question is still open (App Groups under Personal Team is contested;
+see the feasibility doc §2.5 — a 2-minute provisioning test decides
+it). The keyboard-extension path (Architectures A/B/C) is parked
+behind the same test plus the mic/memory walls in that doc.
 
 ## P2 — Make the page yours
 

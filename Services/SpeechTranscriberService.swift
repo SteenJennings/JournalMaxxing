@@ -4,6 +4,23 @@ import AVFoundation
 
 enum SpeechDownloadError: Error { case timeout }
 
+/// Engine seam for transcription (BACKLOG 9): the dictation screen and
+/// TodayView only use this surface, so a WhisperKit engine conforming
+/// to the same protocol drops in by changing one construction site
+/// (DictationView's init). SpeechTranscriberService (SpeechAnalyzer)
+/// is the v1 engine.
+@MainActor
+protocol TranscriptionEngine: AnyObject, ObservableObject {
+    var transcript: String { get }
+    var isRecording: Bool { get }
+    var isStarting: Bool { get }
+    var errorMessage: String? { get }
+    var statusMessage: String? { get }
+    func start() async
+    func stop()
+    func clearAll()
+}
+
 /// On-device live transcription.
 ///
 /// Engine: SpeechAnalyzer + SpeechTranscriber (iOS 26 Speech framework).
@@ -16,7 +33,7 @@ enum SpeechDownloadError: Error { case timeout }
 /// preferred format -> AnalyzerInput stream -> SpeechTranscriber.results.
 /// Final results accumulate; volatile (partial) results show live.
 @MainActor
-final class SpeechTranscriberService: ObservableObject {
+final class SpeechTranscriberService: TranscriptionEngine {
     @Published var transcript: String = ""
     @Published var isRecording: Bool = false
     @Published var errorMessage: String?

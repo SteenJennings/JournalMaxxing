@@ -91,6 +91,49 @@ final class SummarizerTests: XCTestCase {
         XCTAssertEqual(Summarizer.allTags(in: [a, b]), ["dinner", "family", "pool"])
     }
 
+    func testCleanupLocalRulesRemovesFillers() {
+        // Fillers drop; the rest is untouched, capitalised, punctuated.
+        XCTAssertEqual(Summarizer.cleanupLocalRules("um so uh we went to the store"),
+                       "So we went to the store.")
+        XCTAssertEqual(Summarizer.cleanupLocalRules("umm, uhh I think erm we should go"),
+                       "I think we should go.")
+    }
+
+    func testCleanupLocalRulesKeepsRealWords() {
+        // "like" is a real word too often to drop; "umbrella" must
+        // survive the filler filter (substring, not whole word).
+        XCTAssertEqual(Summarizer.cleanupLocalRules("i like my umbrella"), "I like my umbrella.")
+        XCTAssertEqual(Summarizer.cleanupLocalRules("the meeting was um actually useful"),
+                       "The meeting was actually useful.")
+    }
+
+    func testCleanupLocalRulesFixesSpacingAndPunctuation() {
+        XCTAssertEqual(Summarizer.cleanupLocalRules("we ate dinner , it was great"),
+                       "We ate dinner, it was great.")
+        // Already-punctuated sentences keep their marks; no double period.
+        XCTAssertEqual(Summarizer.cleanupLocalRules("first sentence. second sentence"),
+                       "First sentence. Second sentence.")
+    }
+
+    func testCleanupLocalRulesEmptyStaysEmpty() {
+        XCTAssertEqual(Summarizer.cleanupLocalRules("um uh"), "")
+        XCTAssertEqual(Summarizer.cleanupLocalRules("   "), "")
+    }
+
+    func testCleanupDictationFallsBackToLocalRules() async {
+        let s = Summarizer()
+        s.backend = .localRules // deterministic in tests; FoundationModels availability varies by host
+        let cleaned = await s.cleanupDictation("um we shipped the app today")
+        XCTAssertEqual(cleaned, "We shipped the app today.")
+        XCTAssertEqual(s.lastBackendUsed, "Local rules (fallback)")
+    }
+
+    func testCleanupDictationEmptyReturnsEmpty() async {
+        let s = Summarizer()
+        s.backend = .localRules
+        XCTAssertEqual(await s.cleanupDictation("   "), "")
+    }
+
     func testChunkTranscriptSplitsLongText() {
         let sentence = "We walked down to the water and the light was unreal over the bay"
         let text = Array(repeating: sentence, count: 200).joined(separator: ". ") + "."

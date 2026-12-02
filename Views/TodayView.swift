@@ -195,6 +195,20 @@ struct TodayView: View {
                     // the editor so the screen diverged from the save.
                     .disabled(transcript.isEmpty || isPolishing || transcriber.isRecording || transcriber.isStarting)
 
+                    // Quick capture (BACKLOG 5): dictate for somewhere
+                    // else — cleaned-up text goes to the clipboard, not
+                    // the journal. Routes through the same request the
+                    // Dictate App Intent uses, so the in-app button and
+                    // the Action Button open the same screen.
+                    Button {
+                        Log.event("UI", "tap Dictate to clipboard")
+                        DictationLaunchRequest.shared.request()
+                    } label: {
+                        Label("Dictate to clipboard", systemImage: "mic.badge.plus")
+                            .font(.subheadline).frame(maxWidth: .infinity)
+                    }.buttonStyle(.bordered).tint(Theme.ink)
+                    .disabled(transcriber.isRecording || transcriber.isStarting)
+
                     Button { showDayBrowser = true } label: {
                         Label(photoService.todaysAssets.isEmpty
                               ? "Browse \(isTodaySelected ? "today" : "this day")"
