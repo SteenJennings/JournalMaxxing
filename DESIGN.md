@@ -188,14 +188,21 @@ app shell). One P0, the rest P1/P2. Fixed in this pass:
 - **DataView copy.** "Load a week of sample entries" now says five
   months.
 
-Still open (queued, not fixed here): seed-over-real-entries duplicates
-(skip days with an existing entry), stale JSON import overwriting newer
+Still open (queued, not fixed here): stale JSON import overwriting newer
 entries (compare updatedAt), dedupe discarding the older text (merge
-it), the speech `stop()` 2s delayed task killing a new recording, the
-non-recording transcript mirror wiping typed text, re-polish discarding
-stored hand-picks, tag insight ignoring the Trends range (themeWindow's
-30-day cutoff), the in-memory `try!` fallback, import security-scoped
-URL handling, and the Dynamic Type pass.
+it), tag insight ignoring the Trends range (themeWindow's 30-day
+cutoff), the in-memory `try!` fallback, import security-scoped URL
+handling, and the Dynamic Type pass.
+
+Fixed after this pass (2026-11-30): the speech `stop()` 2s delayed task
+killing a new recording, the non-recording transcript mirror wiping
+typed text, and re-polish discarding stored hand-picks (8b74d93, with
+the `===` compile fix in d8bc6dd); seed-over-real-entries duplicates —
+the seed now skips days with an existing entry (pre-test eval,
+2026-12-01); and `stop()` leaving an audio tap installed when
+`audioEngine.start()` throws — the tap is now always removed, so a
+failed start can't hard-crash the next recording (pre-test eval,
+2026-12-01).
 
 ## What we refuse
 
@@ -298,3 +305,13 @@ Three queued swarm P1s that would bite during the test, fixed:
   entry's photos into `suggestedAssets` but not `mediaOverride`,
   so re-polishing re-ranked and replaced them. Now the stored
   photos are set as `mediaOverride`, and re-polish keeps them.
+
+## CI fix (2026-11-30): Task has no `===`
+
+The 8b74d93 run failed to compile: the stop() watchdog compared
+`self.resultsTask === staleTask`, but `Task` is a struct, so `===`
+doesn't apply. Fixed with a monotonic `resultsTaskGeneration`,
+bumped when `start()` creates a new results task; the watchdog only
+nils the live task and only applies the drained final text when the
+generation still matches. Lesson: never compare a `Task` for
+identity — carry a token.

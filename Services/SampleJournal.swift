@@ -86,8 +86,23 @@ enum SampleJournal {
         }
 
         let specs = sampleEntries(photoIDs: photoIDs)
+        // Skip days that already have an entry (real journaling): the
+        // launch dedupe keeps only the newest same-day row and drops
+        // the other's text, so seeding over a real entry could eat it.
+        // A fresh phone has no real entries, so this changes nothing
+        // for the normal seed; it only protects a day already written.
+        let existingDays: Set<String> = {
+            let descriptor = FetchDescriptor<DayEntry>()
+            let all = (try? context.fetch(descriptor)) ?? []
+            return Set(all.map { DraftStore.dayKey(for: $0.date) })
+        }()
         var ids: [UUID] = []
+        var skipped = 0
         for spec in specs {
+            if existingDays.contains(DraftStore.dayKey(for: spec.date)) {
+                skipped += 1
+                continue
+            }
             let entry = DayEntry(date: spec.date, rawTranscript: spec.raw)
             // Raw mode writes only the transcript, photos, and favorite —
             // polished text, tags, and mood are what the classifier fills
@@ -107,7 +122,7 @@ enum SampleJournal {
         }
         try context.save()
         storeSeededIDs(ids)
-        Log.event("SampleJournal", "seeded \(ids.count) entries (raw: \(raw))")
+        Log.event("SampleJournal", "seeded \(ids.count) entries (raw: \(raw))" + (skipped > 0 ? ", skipped \(skipped) days with existing entries" : ""))
         return ids.count
     }
 

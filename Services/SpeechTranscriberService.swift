@@ -255,8 +255,13 @@ final class SpeechTranscriberService: ObservableObject {
         statusMessage = nil
         if audioEngine.isRunning {
             audioEngine.stop()
-            audioEngine.inputNode.removeTap(onBus: 0)
         }
+        // Always remove the tap, not only when the engine is running:
+        // if start() threw after installTap, the engine never started,
+        // so the old `if isRunning` guard left the tap installed and
+        // the next start() crashed installing a second tap on the bus.
+        // removeTap is a no-op when no tap is installed, so this is safe.
+        audioEngine.inputNode.removeTap(onBus: 0)
         // Finish the input FIRST, then finalize the analyzer and let the
         // results task drain the remaining finals. The old code cancelled
         // the results task before finalizing, so the finalize call ran
