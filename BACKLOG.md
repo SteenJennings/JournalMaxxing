@@ -37,7 +37,7 @@ Transcripts over ~8000 chars are now polished in sentence-boundary
 chunks (~6000 chars each) and stitched; a chunk that fails falls back
 to its own raw text plus keyword tags instead of losing the rest.
 
-### 5. Quick capture — PARTIAL (Build D shipped 2026-12-02, 8ee2553)
+### 5. Quick capture — PARTIAL (Build D shipped 2026-12-02, 11b4553)
 Lock-screen / Home Screen widget or Action Button shortcut that starts
 recording immediately. The "one-second journal" idea lives or dies on
 how fast you can start talking.
