@@ -171,6 +171,77 @@ Two halves, one exploration.
   preserves the memory benefit, and whether the polish should stay
   visibly separate from what you actually wrote.
 
+## P1 — Borrow from Apple Journal (2026-12-01)
+
+Steen (2026-12-01): Dayline is a personal project, not a business —
+"I'm not trying to make a business out of this lol." Apple's Journal
+already covers the basic "write about your day" job, so these are
+parts to borrow where they serve him, not a feature race. What Apple
+does that Dayline doesn't, verified against Apple's own docs and the
+App Store listing (2026-12-01). NOT borrowed, deliberately: streaks
+(banned by the "Deliberately NOT" list below), multiple journals
+(Dayline is one timeline — that's the point), and Health / state-of-
+mind logging (Dayline's one-word mood is lighter and better).
+
+### 15. Entry-time suggestions — "Select a Moment"
+Apple's big idea: you never start from a blank page. The phone groups
+the day into moments (photos, a workout, a place, a song) and offers
+each as a card with a prompt attached, e.g. "What was the highlight
+of this walk?" Dayline has the opposite problem: you open Today to a
+mic and silence. Add a suggestion card on an empty day — today's
+photos grouped as a moment, with one prompt question — so there's
+always a starting point. This is also the natural home for the
+cognition prompt from item 14 ("what do you want to remember about
+today?"). Note: Dayline already has the pieces (day-scoped photo
+fetch, Memory Lane resurfacing); this is about showing them at entry
+time instead of only after the fact.
+
+### 16. Keep the voice recording with the entry
+Apple records audio, transcribes it automatically, and keeps the
+recording attached to the entry. Dayline transcribes and then throws
+the audio away. Hearing your own voice from a day is a real memory
+cue, and it's a genuine gap: the raw audio is the most faithful
+record of the day, and the polish is a derived artifact. Keep the
+recording (local file, referenced by the entry), with a waveform
+player in the entry view. Storage is the design question — recordings
+accumulate, so it needs a size/retention answer before building.
+
+### 17. Search across entries
+Apple added full search — by text, date, mood, or word — plus filters
+for photos, locations, and bookmarks. Dayline has no search at all
+yet. Table stakes once the journal holds months of entries: you can't
+find "that dinner" without it. The Discovery layer (DISCOVERY.md
+step 2, deterministic search) is the fuller version — taxonomy +
+concept search. This item is the nearer-term core-app version: plain
+text search over raw + polished text, tags, and mood, with date and
+tag filters. Build this first; let Discovery's search replace it
+when that layer lands, rather than waiting for the layer to search
+at all.
+
+### 18. Face ID lock
+Apple's Journal can lock behind Face ID or a passcode. Dayline has
+nothing — anyone holding the phone can read the journal. Small lift,
+real privacy win for a personal journal. Lock the app on launch (or
+on return from background) with Face ID, with a passcode fallback.
+Keep it optional and off by default until he asks for it on.
+
+### 19. Places view (map of entries)
+Apple lets you see entries on a map and find ones made nearby.
+Dayline captures no location at all, so this is a bigger lift: it
+needs location capture at entry time (opt-in, per-day or per-entry),
+storage on the entry, and a map view. It plugs straight into the
+Discovery layer's Places/Trips design (DISCOVERY.md step 4) — that
+layer already wants Places. Don't build the map before location
+capture exists; the capture is the item, the map follows.
+
+### 20. Neutral stats (words written, places visited)
+Apple's Insights shows words written, entries per month, places
+visited. Dayline's Trends already does the chart and digest, but
+words-written and places-visited are easy, guilt-free stats that fit
+without touching the banned streaks. Small addition to Trends:
+total words, average words per entry, places visited (once item 19
+captures location). No streaks, no gaps, no verdicts — just counts.
+
 ## Pre-field-test fix (done in the taste pass, 2026-11-23)
 
 ### 9. Keyboard covering Polish + Save — DONE
